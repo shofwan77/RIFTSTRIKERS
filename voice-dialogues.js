@@ -1,0 +1,42 @@
+export const PROLOGUE = {
+ en: [
+  'Beyond the shattered gates, an ancient tower rises where countless challengers have vanished without a trace.',
+  'At its summit waits Maw J Laygo, the Demon King, whose hunger for conquest has swallowed kingdoms and broken champions.',
+  'Climb the tower, defeat every guardian, and face the darkness before it consumes the world.'
+ ],
+ id: [
+  'Di balik gerbang yang hancur, sebuah menara kuno menjulang, tempat banyak penantang menghilang tanpa jejak.',
+  'Di puncaknya menanti Maw J Laygo, Raja Iblis yang ambisinya telah menelan kerajaan dan menghancurkan para juara.',
+  'Daki menara itu, kalahkan setiap penjaga, dan hadapi kegelapan sebelum dunia ditelannya.'
+ ]
+};
+export const CHARACTERS = {
+ ch06:{en:{intro:["All right, let's make this a fight worth remembering!","I've trained for this moment. Let's see what we've got!"],reply:["I'm not backing down now!","Good hit! But I'm still in this!"],victory:"That was intense! Guess the hard work paid off."},id:{intro:["Baiklah, ayo buat pertarungan ini jadi kenangan!","Aku sudah berlatih untuk momen ini. Ayo kita mulai!"],reply:["Aku tidak akan mundur sekarang!","Pukulan bagus! Tapi aku masih bertahan!"],victory:"Pertarungan yang seru! Kerja kerasku akhirnya terbayar."}},
+ ch24:{en:{intro:["You picked the wrong street to cause trouble on.","Come on, step up. I want to see what you've got."],reply:["That's all you've got?","I can take a lot more than that. Try again!"],victory:"Told you. Around here, I make the rules."},id:{intro:["Kau salah memilih tempat untuk cari masalah.","Ayo maju. Tunjukkan kemampuanmu!"],reply:["Cuma segitu kemampuanmu?","Aku masih sanggup menerima lebih banyak. Coba lagi!"],victory:"Sudah kubilang. Di sini, akulah yang menentukan aturan."}},
+ ch25:{en:{intro:["Whoa, that's your fighting stance? That's adorable.","Try to keep up. I hate waiting for slow opponents."],reply:["Ouch! Okay, that one almost impressed me.","You hit hard. Shame you can't aim!"],victory:"And that's the punchline. Thanks for playing!"},id:{intro:["Wah, itu kuda-kuda bertarungmu? Lucu sekali.","Coba ikuti kecepatanku. Aku benci menunggu lawan lambat."],reply:["Aduh! Oke, yang itu hampir membuatku kagum.","Pukulanmu keras. Sayang, bidikanmu buruk!"],victory:"Dan itulah akhir leluconnya. Terima kasih sudah bermain!"}},
+ kachujin:{en:{intro:["I draw my bow with a steady hand and a clear purpose.","May this contest be decided by skill, not hatred."],reply:["Your strike was strong. My resolve is stronger.","I will not abandon my path."],victory:"The battle is over. May honor guide us both."},id:{intro:["Kutegakkan busur dengan tangan mantap dan tujuan yang jelas.","Biarlah pertarungan ini ditentukan oleh kemampuan, bukan kebencian."],reply:["Seranganmu kuat. Tekadku jauh lebih kuat.","Aku tidak akan meninggalkan jalanku."],victory:"Pertarungan telah usai. Semoga kehormatan menuntun kita."}},
+ eve:{en:{intro:["Target acquired. Combat parameters are optimal.","I have calculated your possible responses. None are favorable."],reply:["Impact registered. Adjusting strategy.","Your pattern is predictable. Recalculating."],victory:"Threat neutralized. Mission complete."},id:{intro:["Target terkunci. Parameter tempur berada pada kondisi optimal.","Semua kemungkinan responsmu telah kuhitung. Tak satu pun menguntungkanmu."],reply:["Benturan terdeteksi. Menyesuaikan strategi.","Pola gerakanmu mudah diprediksi. Menghitung ulang."],victory:"Ancaman dinetralkan. Misi selesai."}},
+ maria:{en:{intro:["I stand as the blade between danger and the innocent.","Face me with courage. I will offer you the same."],reply:["Your strength does not frighten me.","I have sworn an oath, and I will not break it."],victory:"My duty is fulfilled. Let this victory bring peace."},id:{intro:["Aku berdiri sebagai pedang pelindung antara bahaya dan mereka yang tak bersalah.","Hadapilah aku dengan keberanian. Aku akan melakukan hal yang sama."],reply:["Kekuatanmu tidak membuatku gentar.","Aku telah bersumpah, dan tak akan mengingkarinya."],victory:"Tugasku telah selesai. Semoga kemenangan ini membawa kedamaian."}},
+ nightshade:{en:{intro:["You heard nothing. You saw nothing.","The shadows have already chosen your fate."],reply:["Too slow.","You cannot strike what you cannot see."],victory:"The silence returns."},id:{intro:["Kau tidak mendengar apa pun. Kau tidak melihat apa pun.","Bayangan telah menentukan nasibmu."],reply:["Terlalu lambat.","Kau tak bisa menyerang sesuatu yang tak terlihat."],victory:"Keheningan kembali."}},
+ medea:{en:{intro:["How charming. Another soul eager to be humbled.","Do try to entertain me before you fall."],reply:["Such crude power. How terribly predictable.","You mistake my patience for weakness."],victory:"A lovely performance. Your defeat was the finest part."},id:{intro:["Menarik sekali. Satu jiwa lagi yang ingin kubuat bertekuk lutut.","Cobalah menghiburku sebelum kau tumbang."],reply:["Kekuatan yang kasar. Sungguh mudah ditebak.","Jangan salah artikan kesabaranku sebagai kelemahan."],victory:"Penampilan yang indah. Kekalahanmu adalah bagian terbaiknya."}},
+ ganfaul:{en:{intro:["The winds have whispered of this meeting for many years.","Come, young challenger. Let wisdom and power be tested."],reply:["Even the oldest tree must endure the storm.","A wounded spirit may yet stand taller than stone."],victory:"The storm has passed. May its lesson remain with you."},id:{intro:["Angin telah membisikkan pertemuan ini selama bertahun-tahun.","Kemarilah, penantang muda. Mari uji kebijaksanaan dan kekuatan."],reply:["Pohon tertua sekalipun harus bertahan menghadapi badai.","Jiwa yang terluka masih bisa berdiri lebih tegak daripada batu."],victory:"Badai telah berlalu. Semoga pelajarannya tetap bersamamu."}},
+ knight:{en:{intro:["HALT. THIS GATE SHALL NOT BE CROSSED.","BY OATH AND IRON, I STAND AS THE KEEPER OF THIS PASSAGE."],reply:["YOUR STRIKE HAS BEEN RECORDED. MY DUTY REMAINS.","THE GATE WILL STAND. SO WILL I."],victory:"THE GATE REMAINS SEALED. MY OATH IS UNBROKEN."},id:{intro:["BERHENTI. GERBANG INI TAK BOLEH DILEWATI.","DEMI SUMPAH DAN BAJA, AKU PENJAGA JALAN INI."],reply:["SERANGANMU TELAH TERCATAT. TUGASKU TETAP BERLANJUT.","GERBANG INI AKAN TETAP KOKOH. BEGITU JUGA AKU."],victory:"GERBANG TETAP TERSEGEL. SUMPAHKU TAK TERPATAHKAN."}},
+ vampire:{en:{intro:["Ah, a new challenger. How delightfully short-lived.","Come closer. I have waited far too long for fresh sport."],reply:["You dare draw blood from nobility?","Hah! Your courage is amusing, if terribly misplaced."],victory:"Kneel before your better. The night belongs to me!"},id:{intro:["Ah, penantang baru. Betapa singkat usia yang menantimu.","Mendekatlah. Sudah terlalu lama aku menanti hiburan baru."],reply:["Berani-beraninya kau melukai kaum bangsawan?","Hah! Keberanianmu menghibur, meski salah tempat."],victory:"Berlututlah di hadapan yang lebih mulia. Malam ini milikku!"}},
+ maw:{en:{intro:["WHO DARES CLIMB MY TOWER AND DISTURB MY SLUMBER?","I AM MAW J LAYGO! EVERY KINGDOM BENEATH ME SHALL BURN!"],reply:["YOUR LITTLE STRIKES ONLY FEED MY RAGE!","I WILL CRUSH YOUR HOPE AND BURY YOUR NAME!"],victory:"THE TOWER IS MINE! THE WORLD WILL TREMBLE BEFORE ITS DEMON KING!"},id:{intro:["SIAPA YANG BERANI MENDAKI MENARAKU DAN MENGGANGGU TIDURKU?","AKULAH MAW J LAYGO! SETIAP KERAJAAN DI BAWAHKU AKAN TERBAKAR!"],reply:["SERANGAN KECILMU HANYA MENAMBAH AMARAHKU!","AKAN KUHANCURKAN HARAPANMU DAN KUKUBUR NAMAMU!"],victory:"MENARA INI MILIKKU! DUNIA AKAN GEMETAR DI HADAPAN RAJA IBLISNYA!"}}
+};
+export const VOICE_STYLE = {
+ // Pitch/rate hanya memberi warna tambahan pada voice bawaan perangkat.
+ // voiceGender/voiceIndex membantu memilih voice pack berbeda jika tersedia.
+ ch06:{pitch:1.10,rate:1.02,voiceGender:'male',voiceIndex:0},
+ ch24:{pitch:0.82,rate:0.91,voiceGender:'male',voiceIndex:1},
+ ch25:{pitch:1.24,rate:1.13,voiceGender:'male',voiceIndex:2},
+ kachujin:{pitch:0.88,rate:0.87,voiceGender:'male',voiceIndex:3},
+ eve:{pitch:1.06,rate:0.94,voiceGender:'female',voiceIndex:0},
+ maria:{pitch:0.91,rate:0.91,voiceGender:'female',voiceIndex:1},
+ nightshade:{pitch:0.72,rate:0.82,voiceGender:'male',voiceIndex:4},
+ medea:{pitch:1.12,rate:0.86,voiceGender:'female',voiceIndex:2},
+ ganfaul:{pitch:0.68,rate:0.77,voiceGender:'male',voiceIndex:5},
+ knight:{pitch:0.58,rate:0.76,voiceGender:'male',voiceIndex:6},
+ vampire:{pitch:0.76,rate:0.84,voiceGender:'male',voiceIndex:7},
+ maw:{pitch:0.43,rate:0.73,voiceGender:'male',voiceIndex:8}
+};

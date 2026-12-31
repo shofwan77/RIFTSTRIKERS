@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>RIFT STRIKERS 3D</title>
+
+<!-- ===== PWA META & MANIFEST ===== -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="./assets/icon-192.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Road+Rage&family=Chakra+Petch:wght@500;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="persona.css">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+ }
+}
+</script>
+
+<!-- ===== SERVICE WORKER REGISTRATION (PASS-THROUGH / TANPA OFFLINE) ===== -->
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(reg => console.log('SW terdaftar:', reg.scope))
+        .catch(err => console.error('SW gagal:', err));
+    });
+  }
+</script>
+</head>
+<body class="state-lobby">
+
+<button id="tapStart"><div class="title"><b>RIFT STRIKERS</b><div class="boot-bar"></div><span class="wait">Sabar, lagi dimuat...</span><span class="go">Pencet di mana aja</span></div><small>Dibikin sama Shofwan</small><em>Poster buatan AI</em></button>
+<div id="shop"><header><h2>Toko</h2><b class="coin-count"></b><button id="shopInfo">Penjelasan</button><button id="closeShop">Tutup</button></header><div id="shopList"></div><div id="shopDialog"></div>
+<template id="shopHelp">
+<h3>Cara dapat koin</h3>
+<p>Arcade: 6 stage, tiap stage kasih koin plus bonus performa. Tamat: 250 koin, pertama kali 500. Mudah x0,8, Sedang x1, Susah x1,3.</p>
+<p>Cuma Arcade yang menghasilkan. Latihan, Online, dan dua stik tidak memberi koin atau progres.</p>
+<h3>Cara membuka kunci</h3>
+<p>Beli pakai koin, atau penuhi syaratnya (menang di Arcade, atau tamatkan Arcade) lalu terbuka sendiri.</p>
+</template></div>
+<div id="levelPick"><h2>Pilih lawan</h2><button data-level="easy">Mudah</button><button data-level="normal">Sedang</button><button data-level="hard">Susah</button><button data-level="">Balik</button></div>
+
+<!-- PERINGATAN PORTRAIT -->
+<div id="portraitWarning">
+    <div style="font-size:20px;color:#ffe45e;letter-spacing:2px">HP-nya dimiringin dulu</div>
+  <div style="font-size:12px;color:#cbd5e1;font-family:Arial,sans-serif;max-width:300px">Kalau berdiri, arenanya kepotong.</div>
+</div>
+
+<!-- ================= LOBBY LAYER ================= -->
+<div id="lobbyLayer">
+  <canvas id="bgCanvas"></canvas>
+  <div class="cyber-overlay"></div>
+  <canvas id="fxLobby"></canvas>
+
+  <div id="lobbyUI">
+    <div class="top-bar">
+      <div class="profile-card clickable" id="profileCard" title="Klik untuk ganti nama">
+        <div class="avatar" id="avatarLetter">P</div>
+        <div class="pinfo">
+          <div class="pname" id="playerName">PLAYER</div>
+        </div>
+      </div>
+
+      <div class="top-right-badges">
+        <b class="coin-count"></b>
+        <div class="online-pill" id="onlinePill">
+          <span class="status-dot"></span>
+          <span id="onlineStatusText">Belum konek</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="center-row">
+      <div class="hero-info">
+        <h1 class="game-logo">RIFT<span>STRIKERS</span></h1>
+        <div class="hero-badge" id="lobbyArenaBadge">Lokasi: KAWAH LAVA</div>
+        <div id="lobbyHeroName">STRIKER 24</div>
+        <div id="lobbyHeroStat">Darah 460 · Lari 3.8</div>
+        <div class="lobby-tip" id="lobbyQuickTip">Tahan mundur buat nangkis. Menang dua ronde buat juara.</div>
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <div class="dock-wrap">
+        <div class="dock-nav">
+          <button class="dock-btn" id="btnArcade">Arcade</button>
+          <button class="dock-btn" id="btnShop">Toko</button>
+          <button class="dock-btn" id="btnOnline">Lawan teman</button>
+          <button class="dock-btn" id="btnHowToPlay">Cara main</button>
+          <button class="dock-btn" id="btnSettings">Setelan</button>
+          <button class="dock-btn" id="btnDonate">Dukung developer</button>
+        </div>
+      </div>
+      <button class="play-cta" id="playMatchBtn"><span>Gas, tarung!</span></button>
+    </div>
+  </div>
+
+  <!-- PANEL ONLINE -->
+  <div class="floating-panel" id="onlinePanel">
+    <div class="fp-title">Main bareng teman</div>
+    <div class="fp-desc">Satu orang bikin ruang, satunya lagi masukin kodenya.</div>
+    <button class="fp-btn fp-host" id="hostBtn">Bikin ruang</button>
+    <input type="text" id="joinInput" placeholder="Kode teman (RS-XXXX)">
+    <button class="fp-btn fp-join" id="joinBtn">Gabung</button>
+    <div id="onlineStatus"></div>
+    <button class="fp-close" id="closeOnline">Tutup</button>
+  </div>
+
+  <!-- PANEL DUKUNG DEVELOPER -->
+  <div class="floating-panel" id="donatePanel">
+    <div class="fp-title">Traktir developernya</div>
+    <div class="fp-desc">Kalau gamenya seru, boleh kirim seikhlasnya. Nggak wajib, mainnya tetap gratis.</div>
+    <div class="donate-body">
+      <div>
+        <div class="donate-label" id="donateWallet"></div>
+        <div class="donate-number" id="donateNumber"></div>
+        <div class="donate-label" id="donateName"></div>
+        <button class="fp-btn fp-join" id="copyNumber">Salin nomor</button>
+        <div class="donate-label" id="copyStatus" aria-live="polite"></div>
+      </div>
+      <figure id="donateQr" hidden>
+        <img alt="Kode QR terima saldo">
+        <figcaption></figcaption>
+      </figure>
+    </div>
+    <button class="fp-close" id="closeDonate">Tutup</button>
+  </div>
+
+  <!-- PANEL CARA MAIN -->
+  <div class="floating-panel" id="guidePanel">
+    <div class="fp-title">Cara main</div>
+    <div class="guide-grid"><div class="guide-col"><h3>Laptop (keyboard)</h3><p><kbd>A / D</kbd><span>Jalan (mundur sambil nangkis)</span></p><p><kbd>W / S</kbd><span>Lompat / jongkok</span></p><p><kbd>F G H</kbd><span>Pukul</span></p><p><kbd>B</kbd><span>Tendang</span></p><p><kbd>R</kbd><span>Jurus spesial</span></p><p><kbd>U</kbd><span>Jurus pamungkas</span></p><p><kbd>Spasi</kbd><span>Menghindar</span></p></div><div class="guide-col"><h3>HP (layar sentuh)</h3><p><kbd>Analog</kbd><span>Gerak, lompat, jongkok</span></p><p><kbd>P</kbd><span>Pukul</span></p><p><kbd>K</kbd><span>Tendang</span></p><p><kbd>SP</kbd><span>Jurus spesial</span></p><p><kbd>SUPER</kbd><span>Jurus pamungkas</span></p><p><kbd>HINDAR</kbd><span>Menghindar</span></p></div><div class="guide-col"><h3>Stik</h3><p><kbd>Analog kiri</kbd><span>Gerak, lompat, jongkok</span></p><p><kbd>A / ✕</kbd><span>Pukul</span></p><p><kbd>B / ○</kbd><span>Tendang</span></p><p><kbd>X / □</kbd><span>Jurus spesial</span></p><p><kbd>Y / △</kbd><span>Menghindar</span></p><p><kbd>RB / R1</kbd><span>Jurus pamungkas</span></p></div></div>
+    <div class="fp-controls-info">
+      <b>Kredit arena (Sketchfab):</b> Hardland oleh JoseANG3L, Koloseum oleh Neberkenezer, Garasi oleh amogusstrikesback2, Teleport Pad oleh DevPoly3D, Lava / Sci-fi / Padepokan oleh Umar. CC BY 4.0, kecuali Sci-fi (Sketchfab Standard).
+    </div>
+    <button class="fp-close" id="closeGuide">Oke, paham</button>
+  </div>
+
+  <!-- PANEL SETTINGS -->
+  <div class="floating-panel" id="settingsPanel">
+    <div class="fp-title">Setelan</div>
+
+    <label class="fp-row">
+      <span>Nama kamu</span>
+      <input type="text" id="settingName" maxlength="14" placeholder="PLAYER">
+    </label>
+
+    <label class="fp-row">
+      <span>Galaknya CPU</span>
+      <select id="settingDifficulty">
+        <option value="easy">Mudah</option>
+        <option value="normal" selected>Sedang</option>
+        <option value="hard">Susah</option>
+      </select>
+    </label>
+
+    <label class="fp-row">
+      <span>Musik</span>
+      <input type="checkbox" id="settingBgm" checked>
+    </label>
+
+    <label class="fp-row">
+      <span>Keras musik</span>
+      <input type="range" id="settingMusicVol" min="0" max="100" value="60">
+    </label>
+
+    <label class="fp-row">
+      <span>Keras efek</span>
+      <input type="range" id="settingSfxVol" min="0" max="100" value="80">
+    </label>
+
+    <label class="fp-row">
+      <span>Suara Karakter</span>
+      <input type="checkbox" id="settingAnnouncer" checked>
+    </label>
+
+    <label class="fp-row">
+      <span>Efek pukulan &amp; layar goyang</span>
+      <input type="checkbox" id="settingFx" checked>
+    </label>
+
+    <label class="fp-row">
+      <span>HP ikut getar</span>
+      <input type="checkbox" id="settingVibrate" checked>
+    </label>
+
+    <label class="fp-row">
+      <span>Contekan tombol</span>
+      <input type="checkbox" id="settingShowHelp" checked>
+    </label>
+
+    <label class="fp-row">
+      <span>Arena di menu gonta-ganti</span>
+      <input type="checkbox" id="settingAutoArena" checked>
+    </label>
+
+    <label class="fp-row">
+      <span>Grafis</span>
+      <select id="settingQuality">
+        <option value="low">Rendah</option>
+        <option value="normal" selected>Normal</option>
+        <option value="high">Tinggi</option>
+      </select>
+    </label>
+
+    <div class="fp-controls-info">
+      Jauhin lawan sambil ditahan buat nangkis. Bar biru keisi tiap kamu mukul atau kena pukul. Menang dua ronde buat juara, paling lama tiga ronde.
+    </div>
+
+    <button class="fp-close" id="closeSettings">Simpan</button>
+  </div>
+</div>
+
+<!-- ================= PREMATCH LAYER ================= -->
+<div id="prematchScreen">
+  <div class="prematch-header">
+    <h1 id="pickTitle">Pilih Karakter</h1><b class="coin-count"></b>
+    <div class="step-indicator">
+      <span class="step active" id="stepDot1">1. Jagoan</span>
+      <span class="step-line"></span>
+      <span class="step" id="stepDot2">2. Tempat</span>
+    </div>
+  </div>
+
+  <div class="prematch-step" id="stepFighter">
+    <div class="prematch-body">
+      <div class="card-list" id="fighterList"></div>
+      <div class="preview-panel">
+        <canvas id="previewCanvas"></canvas>
+        <div class="preview-info">
+          <div id="previewFighterName">STRIKER 24</div>
+          <div id="previewFighterStat">Darah 460 · Lari 3.8</div>
+        </div>
+      </div>
+    </div>
+    <div class="wait-msg"></div>
+    <div class="prematch-footer">
+      <button class="btn-back" id="backToLobby">Balik</button>
+      <div id="arcadeLevels"><button data-level="easy">EASY</button><button data-level="normal">NORMAL</button><button data-level="hard">HARD</button></div>
+      <button class="btn-next" id="toArenaStep">Lanjut</button>
+    </div>
+  </div>
+
+  <div class="prematch-step" id="stepArena" style="display:none">
+    <div class="prematch-body">
+      <div class="card-list" id="arenaList"></div>
+      <div class="preview-panel">
+        <canvas id="previewCanvasArena"></canvas>
+        <div class="preview-info">
+          <div id="previewArenaName">KAWAH LAVA</div>
+          <div id="previewArenaDesc">Batu sempit, kanan kiri lahar.</div>
+        </div>
+      </div>
+    </div>
+    <div class="wait-msg"></div>
+    <div class="prematch-footer">
+      <button class="btn-back" id="backToFighter">Balik</button>
+      <button class="btn-next" id="startFightBtn">Tarung!</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= FIGHT LAYER ================= -->
+<div id="fightLayer">
+  <div id="hud">
+   <div class="hudrow">
+    <div class="side">
+     <div id="pname" class="name">PLAYER</div>
+     <div class="bar bar-p1"><div class="hp-wrap"><div id="phpGhost" class="ghost"></div><div id="php" class="hp"></div></div></div>
+    </div>
+    <div>
+     <div id="timer">99</div>
+     <div id="round">ROUND 1</div>
+    </div>
+    <div class="side" style="text-align:right">
+     <div id="ename" class="name">CPU</div>
+     <div class="bar bar-p2"><div class="hp-wrap"><div id="ehpGhost" class="ghost"></div><div id="ehp" class="hp"></div></div></div>
+    </div>
+   </div>
+  </div>
+
+  <!-- SUPER COMBO GAUGE KIRI & KANAN BAWAH -->
+  <div id="superGauges">
+    <div class="super-box">
+      <div class="super-lbl">SUPER <span id="p1SuperPct">0%</span></div>
+      <div class="super-track"><div id="p1SuperBar" class="super-fill"></div></div>
+    </div>
+    <div class="super-box right">
+      <div class="super-lbl"><span id="p2SuperPct">0%</span> SUPER</div>
+      <div class="super-track"><div id="p2SuperBar" class="super-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="combo"></div>
+  <div id="bigCombo"></div>
+  <div id="message"></div>
+  <button id="subtitle"><b id="subName"></b><span id="subText"></span><small>Ketuk atau Enter buat skip</small></button>
+
+  <!-- MULTI-TOUCH CONTROLS: D-PAD KIRI + 4 TOMBOL SF KANAN -->
+  <div id="controls">
+   <div id="joy">
+     <div id="base"></div>
+     <div id="dpadGlyphs"><span>▲</span><span>◀ ● ▶</span><span>▼</span></div>
+     <div id="knob"></div>
+   </div>
+   <div class="sf-pad">
+    <button id="sfBtnDodge" class="sf-circle sf-dodge" data-sf="dodge">↶<span>HINDAR</span></button>
+    <button id="sfBtnP" class="sf-circle sf-p" data-sf="punch">P<span>PUKUL</span></button>
+    <button id="sfBtnK" class="sf-circle sf-k" data-sf="kick">K<span>TENDANG</span></button>
+    <button id="sfBtnSP" class="sf-circle sf-sp" data-sf="special">SP<span>JURUS</span></button>
+    <button id="sfBtnSUPER" class="sf-circle sf-super" data-sf="super">SUPER<span>PAMUNGKAS</span></button>
+   </div>
+  </div>
+
+  <div id="help">Mundur = nangkis · P pukul · K tendang · SP jurus · SUPER pamungkas</div>
+
+  <div id="overlay">
+   <div class="panel">
+    <h1 id="result">KAMU MENANG!</h1>
+    <p id="score">Selesai</p>
+    <div class="stats">
+      <div><b id="statHits">0</b><small>Kena</small></div>
+      <div><b id="statCombo">0</b><small>Beruntun</small></div>
+      <div><b id="statHp">0</b><small>Sisa darah</small></div>
+    </div>
+    <button id="restart">Tanding lagi</button>
+    <button id="changeChar" class="alt">Ke menu</button>
+   </div>
+  </div>
+</div>
+
+<div id="curtain">
+  <div class="curtain-panel curtain-left"></div>
+  <div class="curtain-panel curtain-right"></div>
+  <div id="curtainText">ROUND 1</div>
+</div>
+
+<div id="loading">
+  <canvas id="vsCanvas"></canvas>
+  <div class="vs-side" id="vsLeft"><b></b></div>
+  <div class="vs-side" id="vsRight"><b></b></div>
+  <div class="vs-mark">VS</div>
+  <div class="vs-info"><h2 id="vsArena"></h2><div class="boot-bar loop"></div><small id="loadText">Nyiapin arena...</small><p id="vsTip"></p></div>
+</div>
+
+<button id="pauseBtn" title="Pause (Esc / P)">⏸</button>
+
+<div id="pauseOverlay" class="pause-overlay">
+  <div class="pause-box">
+    <h2>Jeda dulu</h2>
+    <button id="resumeBtn" class="pause-action">Lanjut</button>
+    <button id="pauseMenuBtn" class="pause-action secondary">Balik ke menu</button>
+  </div>
+</div>
+
+<button id="btnLocal2P" class="desktop-only" style="display:none;">Berdua (2 stik)</button>
+
+<script type="module" src="script.js"></script>
+<script type="module" src="persona.js"></script>
+</body>
+</html>

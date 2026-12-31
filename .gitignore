@@ -1,0 +1,23 @@
+# Virtual environments (Python)
+env/
+venv/
+__pycache__/
+*.pyc
+
+# Node modules (jika ada)
+node_modules/
+
+# File sistem & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# File besar sementara (kecuali aset game yang memang perlu)
+*.log
+*.tmp
+*.bak
+
+# Jika ada file >100MB, masukkan ke sini dan unggah manual/lewat Git LFS
+# Contoh: assets/video_cutscene_besar.mp4assets/characters/Ch15_nonPBR.fbx
+assets/characters/Ch15_nonPBR.fbx
