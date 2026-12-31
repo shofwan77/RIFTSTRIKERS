@@ -198,3 +198,26 @@ body.arcade-pick .step-indicator{display:none}
 #arcadeScreen .vs .face{width:min(34vw,56vh);animation:vsIn .35s ease-out}
 #arcadeScreen .vs strong{font:400 clamp(48px,11vw,120px) Anton,sans-serif;color:#ffd21f;text-shadow:0 0 30px #ff3b1f;animation:flash .5s infinite}
 @keyframes vsIn{from{transform:scale(1.8);opacity:0}}
+/* ===== Lobby di HP (layar pendek): laptop tidak terpengaruh ===== */
+@media (max-height:500px) and (orientation:landscape){
+  #lobbyUI{box-sizing:border-box;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important}
+  #lobbyUI .profile-card{padding:4px 12px 4px 6px;gap:8px}
+  #lobbyUI .avatar{width:28px;height:28px;font-size:16px}
+  #lobbyUI .pname{font-size:12px}
+  #lobbyUI .top-right-badges{display:flex;align-items:center;gap:8px}
+  #lobbyUI .top-right-badges .coin-count{font-size:16px;padding:2px 10px}
+  #lobbyUI .online-pill{padding:5px 10px;font-size:11px}
+  #lobbyUI .game-logo{font-size:clamp(30px,11vh,44px)!important;top:42%;left:max(16px,env(safe-area-inset-left))}
+  /* Info hero pindah ke kanan supaya karakternya kelihatan */
+  #lobbyUI .center-row{justify-content:flex-end;align-items:center;margin:0;min-height:0}
+  #lobbyUI .hero-info{text-align:right;margin:0}
+  #lobbyUI .hero-badge{display:inline-block;font-size:11px;padding:3px 10px;margin:0 0 4px}
+  #lobbyUI #lobbyHeroName{font-size:24px;letter-spacing:1px}
+  #lobbyUI #lobbyHeroStat{font-size:11px}
+  #lobbyUI .lobby-tip{display:none}
+  /* Menu satu baris */
+  #p5Menu{flex-wrap:nowrap;justify-content:space-evenly;gap:0;padding:4px 0;background:linear-gradient(#0000,#000b 40%)}
+  #p5Menu .p5-item{font-size:clamp(14px,2.5vw,21px);padding:6px 7px;white-space:nowrap;text-shadow:1px 1px 0 #000,-1px 0 0 #000,0 -1px 0 #000}
+  #p5Menu .p5-item+.p5-item::before{content:none}
+  #p5Menu .p5-item.sel,#p5Menu .p5-item:hover,#p5Menu .p5-item:focus-visible{box-shadow:4px 3px 0 #1520c8;transform:rotate(-4deg) scale(1.05)}
+}
