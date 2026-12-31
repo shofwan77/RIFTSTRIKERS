@@ -2,6 +2,6 @@
   "name": "riftstrikers",
   "compatibility_date": "2026-12-31",
   "assets": {
-    "directory": "."
+    "directory": "./public"
   }
 }
