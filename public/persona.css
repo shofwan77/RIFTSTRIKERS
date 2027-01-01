@@ -296,89 +296,32 @@ body.arcade-pick .step-indicator{display:none}
   #prematchScreen #fighterList .pcard{min-width:0!important;width:auto!important}
 }
 
-/* ===== Layar tarung di HP ===== */
+/* ===== Tarung di HP: posisi tombol diatur style.css, di sini cuma ukuran ===== */
 @media (max-height:500px) and (orientation:landscape){
-  #hud{top:max(4px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:calc(52px + env(safe-area-inset-right))}
-  #hud .name{font-size:11px;padding:0 8px}
-  #hud .bar{height:12px}
-  #hud #timer{font-size:26px;min-width:44px}
-  #hud #round{font-size:9px}
-  #hud .drive{margin-top:2px;gap:2px;width:50%}
+  body.touch #hud #timer{font-size:28px;min-width:48px}
+  #hud .drive{width:50%;gap:2px;margin-top:2px}
   #hud .drive i{height:4px}
   #hud .wins{margin-top:2px;gap:5px}
   #hud .wins i{width:7px;height:7px;border-width:1px}
-  /* Bar super dipindah ke bawah tengah, di antara analog dan tombol */
-  body.state-fight #superGauges{position:fixed;left:calc(150px + env(safe-area-inset-left));right:calc(212px + env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom));top:auto;display:flex;justify-content:space-between;gap:16px;pointer-events:none}
-  #superGauges .super-box{flex:1;width:auto;padding-left:30px}
-  #superGauges .super-box.right{padding:0 30px 0 0}
-  #superGauges .super-box strong{font-size:26px;bottom:-4px}
-  #superGauges .super-track{height:8px}
+  body.touch #superGauges .super-box{padding-left:26px}
+  body.touch #superGauges .super-box.right{padding:0 26px 0 0}
+  body.touch #superGauges .super-box strong{font-size:20px;bottom:-4px}
   #help{display:none!important}
-  #sfHits{top:24%;font-size:13px}
+  #sfHits{top:28%;font-size:13px}
   #sfHits b{font-size:34px}
-  body.touch #controls .sf-circle{opacity:.85}
-  body.touch #controls .sf-super:not(.ready){opacity:.45}
-  #message{font-size:44px}
   #message.ko{font-size:110px}
 }
-/* =====================================================
-   RAPIKAN LAYAR TARUNG DI HP
-   Tempel di PALING BAWAH style.css. Laptop tidak terpengaruh.
-   ===================================================== */
+
+/* ===== Unduhan data: tombol kecil, dibuka kalau dipencet ===== */
+body.state-lobby #dlBadge{display:block}
+#dlBadge{left:auto;right:max(10px,env(safe-area-inset-right));top:56px;bottom:auto;translate:none;width:auto;padding:0;background:none;border:0;text-align:right}
+#dlBadge .dl-chip{cursor:pointer;padding:4px 12px;border:1px solid #ffe45e;border-radius:999px;background:#000d;color:#ffe45e;font:700 12px 'Chakra Petch',sans-serif}
+#dlBadge .dl-panel{position:relative;width:min(260px,70vw);margin-top:6px;padding:10px 12px;background:#000e;border:1px solid #ffe45e;text-align:center;font-size:12px}
+#dlBadge .dl-panel[hidden]{display:none}
+#dlBadge .dl-panel div{margin:14px 0 6px}
+#dlBadge .dl-x{position:absolute;right:2px;top:0;border:0;background:none;color:#fff;font-size:18px;cursor:pointer}
+#dlBadge span{display:block;padding:0 14px}
 @media (max-height:500px) and (orientation:landscape){
-  /* --- Atas: darah, timer, jeda --- */
-  body.touch #hud{top:max(6px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:calc(54px + env(safe-area-inset-right))}
-  body.touch #hud .hudrow{align-items:flex-start;gap:10px}
-  body.touch #hud .side{width:auto;flex:1;min-width:0}
-  body.touch #hud .name{font-size:11px;line-height:16px;margin-bottom:2px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  body.touch #hud .bar{height:13px}
-  body.touch #hud #timer{font-size:32px;line-height:1;min-width:48px;-webkit-text-stroke:0}
-  body.touch #hud #round{font-size:9px;letter-spacing:1px;white-space:nowrap}
-  body.touch #pauseBtn{width:34px;height:34px;font-size:13px;top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}
-
-  /* --- Analog kiri --- */
-  body.touch #controls{bottom:max(10px,env(safe-area-inset-bottom));padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}
-  body.touch #joy{width:116px;height:116px}
-  body.touch #knob{width:44px;height:44px;left:36px;top:36px}
-  body.touch #dpadGlyphs{padding:10px 0;font-size:10px;line-height:1}
+  body.touch #superGauges{top:calc(84px + env(safe-area-inset-top,0px))}
   body.touch #dpadGlyphs span:nth-child(2){letter-spacing:12px;text-indent:12px;white-space:nowrap}
-
-  /* --- Tombol kanan: pukul & tendang paling besar, pas di jempol --- */
-  body.touch #controls .sf-pad{display:block;position:relative;width:204px;height:138px}
-  body.touch #controls .sf-circle{position:absolute;width:56px;height:56px;font-size:20px;opacity:.9}
-  body.touch #controls .sf-circle span{font-size:8px;margin:0;letter-spacing:0}
-  body.touch #controls #sfBtnK{right:0;bottom:0;width:70px;height:70px;font-size:28px}
-  body.touch #controls #sfBtnP{right:78px;bottom:0;width:70px;height:70px;font-size:28px}
-  body.touch #controls #sfBtnDodge{right:154px;bottom:0;width:50px;height:50px}
-  body.touch #controls #sfBtnSP{right:62px;top:0}
-  body.touch #controls #sfBtnSUPER{right:0;top:4px;font-size:15px}
-  body.touch #controls #sfBtnSUPER span{display:none}
-  body.touch #controls .sf-super:not(.ready){opacity:.45}
-
-  /* --- Bar super: di bawah tengah, antara analog dan tombol --- */
-  body.touch.state-fight #superGauges{position:fixed;top:auto;bottom:max(10px,env(safe-area-inset-bottom));
-    left:calc(142px + env(safe-area-inset-left));right:calc(232px + env(safe-area-inset-right));gap:12px;align-items:flex-end}
-  body.touch #superGauges .super-box{flex:1;width:auto;max-width:170px;min-width:0;padding:0 0 3px 24px}
-  body.touch #superGauges .super-box.right{padding:0 24px 3px 0}
-  body.touch #superGauges .super-box strong{font-size:24px;bottom:0;line-height:1}
-  body.touch #superGauges .super-track{height:9px}
-
-  /* --- Tulisan di tengah & samping, tidak saling tindih --- */
-  body.touch #sfHits{left:max(14px,env(safe-area-inset-left));top:74px;font-size:12px;line-height:1}
-  body.touch #sfHits b{font-size:30px}
-  body.touch #sfCounter{left:0;top:112px;font-size:17px;line-height:1.3;padding:1px 36px 1px max(14px,env(safe-area-inset-left))}
-  body.touch #message{top:36%;font-size:46px}
-  body.touch #message.ko{top:44%;font-size:104px}
-  body.touch #help{display:none}
-}
-/* HP kecil */
-@media (max-height:500px) and (max-width:680px) and (orientation:landscape){
-  body.touch #joy{width:104px;height:104px}
-  body.touch #knob{width:40px;height:40px;left:32px;top:32px}
-  body.touch #controls .sf-pad{width:184px;height:126px}
-  body.touch #controls #sfBtnK{width:62px;height:62px}
-  body.touch #controls #sfBtnP{right:70px;width:62px;height:62px}
-  body.touch #controls #sfBtnDodge{right:138px;width:46px;height:46px}
-  body.touch #controls .sf-circle:not(#sfBtnK,#sfBtnP,#sfBtnDodge){width:52px;height:52px}
-  body.touch.state-fight #superGauges{left:calc(128px + env(safe-area-inset-left));right:calc(208px + env(safe-area-inset-right))}
 }

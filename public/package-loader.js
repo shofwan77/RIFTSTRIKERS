@@ -155,14 +155,19 @@ export async function downloadRest() {
   if (!('caches' in window)) { lengkap = true; return; }
   const badge = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'dlBadge' }));
   badge.setAttribute('role', 'status');
-  badge.innerHTML = '<span></span><div><i></i></div><small>Arcade terbuka setelah unduhan selesai</small>';
+  badge.innerHTML = '<button type="button" class="dl-chip" aria-expanded="false">⬇ 0%</button><div class="dl-panel" hidden><button type="button" class="dl-x" aria-label="Tutup">×</button><span></span><div><i></i></div><small>Arcade terbuka setelah unduhan selesai</small></div>';
   const teks = badge.querySelector('span'), bar = badge.querySelector('i');
+  const chip = badge.querySelector('.dl-chip'), panel = badge.querySelector('.dl-panel');
+  const buka = (v) => { panel.hidden = !v; chip.setAttribute('aria-expanded', v); };
+  chip.onclick = () => buka(panel.hidden);
+  badge.querySelector('.dl-x').onclick = () => buka(false);
   document.getElementById('btnArcade')?.classList.add('locked');
 
   for (;;) {
     const gagal = await unduh(collectGamePackageUrls(), (a, b) => {
       teks.textContent = `Mengunduh data game ${persen(a, b)}% (${a}/${b})`;
       bar.style.width = `${persen(a, b)}%`;
+      chip.textContent = `⬇ ${persen(a, b)}%`;
     }).catch(() => 1);
     if (!gagal) break;
     teks.textContent = 'Unduhan tersendat, dicoba lagi sebentar...';
