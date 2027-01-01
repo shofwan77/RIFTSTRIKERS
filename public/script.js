@@ -1233,26 +1233,28 @@ document.getElementById('shopInfo').onclick = () => shopDialog(document.getEleme
 
 function openShop() {
   const list = document.getElementById('shopList');
-  list.innerHTML = '';
+  const t = Progress.tickets();
+  list.innerHTML = `<p class="saldo">Tabungan tiket: Menang ${t.win} · Tamat Normal ${t.normal} · Tamat Susah ${t.hard}</p>`;
   for (const [title, group] of [['Hero', ROSTER], ['Arena', ARENAS]]) {
     list.insertAdjacentHTML('beforeend', `<h3>${title}</h3>`);
     for (const [key, data] of Object.entries(group)) {
       const info = data.arcadeOnly || Progress.isOpen(key) ? null : Progress.lockInfo(key);
       if (!info) continue;
       const row = document.createElement('div');
-      row.innerHTML = `<b>${data.name}</b><small>${info.text}</small><button>🪙 ${info.price}</button>`;
-      const btn = row.querySelector('button');
-      btn.onclick = () => {
-        const kurang = info.price - Progress.coins();
-        if (kurang > 0) {
-          shopDialog(`<h3>Koin belum cukup</h3><p>Harga ${data.name} ${info.price} koin. Kamu masih kurang ${kurang} koin.</p>`);
-        } else {
-          shopDialog(`<h3>Yakin ingin membeli ${data.name}?</h3><p>Koinmu berkurang ${info.price}, sisa ${-kurang}.</p>`, () => {
-            if (!Progress.buy(key)) return;
+      row.innerHTML = `<b>${data.name}</b><small>${info.text}</small><span class="pay"></span>`;
+      const choices = [{ key: 'coins', label: 'koin', need: info.price, have: Progress.coins() }, ...info.costs];
+      for (const c of choices) {
+        const btn = row.querySelector('.pay').appendChild(document.createElement('button'));
+        btn.textContent = c.key === 'coins' ? `🪙 ${c.need}` : `🎟 ${c.need} ${c.label}`;
+        btn.onclick = () => {
+          const sisa = c.have - c.need;
+          if (sisa < 0) return shopDialog(`<h3>Belum cukup</h3><p>${data.name} butuh ${c.need} ${c.label}. Kamu masih kurang ${-sisa}.</p>`);
+          shopDialog(`<h3>Yakin ingin membuka ${data.name}?</h3><p>Dipakai ${c.need} ${c.label}, sisa ${sisa}.</p>`, () => {
+            if (!Progress.buy(key, c.key)) return;
             updateCoins(); openShop(); buildFighterList(); buildArenaList();
           });
-        }
-      };
+        };
+      }
       list.appendChild(row);
     }
   }
@@ -2323,9 +2325,16 @@ const AI_LEVELS = {
   hard:   { wait: [0.05, 0.16], block: 0.92, dodge: 0.5,  punish: 1,    move: 1.45, combo: 6, attack: 1,    superUse: 1,   moves: ['jab', 'cross', 'hook', 'kick', 'sweep', 'uppercut'] }
 };
 
+// Arcade Mudah dan Sedang dibuat sedikit lebih menantang; Latihan tidak berubah
+const AI_ARCADE = {
+  easy:   { ...AI_LEVELS.easy,   wait: [0.35, 0.75], block: 0.45, dodge: 0.14, punish: 0.45, move: 0.95, combo: 3, attack: 0.92 },
+  normal: { ...AI_LEVELS.normal, wait: [0.1, 0.3],   block: 0.83, dodge: 0.38, punish: 0.93, move: 1.28, combo: 5 },
+  hard: AI_LEVELS.hard
+};
+
 function updateAI(dt) {
   if (!enemy || gameState !== 'fight' || enemy.stun > 0 || enemy.dead) { if (enemy) enemy.chain = 0; return; }
-  const ai = AI_LEVELS[Arcade.active() ? Arcade.level() : settings.difficulty] || AI_LEVELS.normal;
+  const ai = (Arcade.active() ? AI_ARCADE[Arcade.level()] : AI_LEVELS[settings.difficulty]) || AI_LEVELS.normal;
   const dx = player.x - enemy.x;
   const dist = Math.abs(dx);
   const dir = dist > 0.01 ? Math.sign(dx) : 0;

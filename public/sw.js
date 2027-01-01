@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rift-strikers-pkg-v17';
+const CACHE_NAME = 'rift-strikers-pkg-v19';
 // Aset besar (karakter, arena, animasi) disimpan terpisah supaya tidak terhapus saat update kode.
 // Naikkan angkanya HANYA kalau isi file aset diganti tapi namanya tetap sama.
 const ASSET_CACHE = 'rift-strikers-assets-v1';

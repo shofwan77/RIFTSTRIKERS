@@ -820,3 +820,35 @@ body.touch #superGauges .super-box{width:28%}
 body.touch #superGauges .super-lbl{font-size:11px}
 body.touch #superGauges .super-track{height:7px;border-width:1px}
 body.touch #combo{top:104px}
+
+/* ===== Arcade ===== */
+#shopList .saldo{color:#ffe45e;font-weight:700}
+#shopList .pay{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+body #arcadeScreen .face img[src*="ending_"]{width:100%;height:100%;object-fit:cover;object-position:top;transform:none}
+body:not(.touch) #arcadeScreen.show{justify-content:safe center}
+body #arcadeScreen .duel,body #arcadeScreen .step u{display:none}
+body:not(.touch) #arcadeScreen.show{overflow:auto}
+body:not(.touch) #arcadeScreen .duel{display:flex;align-items:center;justify-content:center;gap:24px;margin:8px auto}
+body:not(.touch) #arcadeScreen .duel .face{width:180px;height:180px;border:3px solid #ffd21f}
+body:not(.touch) #arcadeScreen .duel>div:not(.face){display:flex;flex-direction:column;gap:4px;min-width:260px;text-align:center}
+body:not(.touch) #arcadeScreen .duel strong{font-size:26px}
+body:not(.touch) #arcadeScreen .tower{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;align-items:stretch;width:min(1100px,94vw);height:auto;margin:12px auto}
+body:not(.touch) #arcadeScreen .step{height:auto;min-height:210px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding:10px 6px;background:#0b0714e6;border:2px solid #6a5a8a;opacity:1}
+body:not(.touch) #arcadeScreen .step .face{width:100%;height:auto;aspect-ratio:1}
+body:not(.touch) #arcadeScreen .step .me,body:not(.touch) #arcadeScreen .step em,body:not(.touch) #arcadeScreen .step s{display:none}
+body:not(.touch) #arcadeScreen .step b{font-size:24px;color:#fff}
+body:not(.touch) #arcadeScreen .step span{font-size:14px;color:#fff}
+body:not(.touch) #arcadeScreen .step u{display:block;text-decoration:none;font-size:12px;font-weight:700;color:#b9accc}
+body:not(.touch) #arcadeScreen .step.now{border:4px solid #ffd21f;transform:scale(1.06);box-shadow:0 0 24px #ffd21f88}
+body:not(.touch) #arcadeScreen .step.now u{color:#ffd21f}
+body:not(.touch) #arcadeScreen .step.done{border-color:#3ddc84}
+body:not(.touch) #arcadeScreen .step.done u{color:#3ddc84}
+body #arcadeScreen .bonus{width:min(760px,94vw);margin:auto;text-align:center}
+body #arcadeScreen .bonus h2{color:#ffd21f;text-shadow:3px 3px 0 #c4003f}
+body #arcadeScreen .meter{height:12px;background:#0008;border:2px solid #fff6}
+body #arcadeScreen .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff2f6d,#ffd21f);transition:width .15s}
+body #arcadeScreen #field{position:relative;height:52vh;margin-top:10px;border:3px solid #ffd21f;border-radius:16px;background:radial-gradient(circle,#3a1660cc,#07040de6);box-shadow:0 0 30px #ff2f6d66 inset}
+body #arcadeScreen .target{position:absolute;width:64px;height:64px;border-radius:50%;border:3px solid #fff;cursor:crosshair;background:repeating-radial-gradient(circle,#ff2f4f 0 8px,#fff 8px 16px);box-shadow:0 0 18px #ffd21f;animation:targetPop .25s ease-out}
+@keyframes targetPop{from{transform:scale(.2)}to{transform:scale(1)}}
+
+#tapStart .first-note[hidden]{display:none}

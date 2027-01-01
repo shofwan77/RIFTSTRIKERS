@@ -21,6 +21,15 @@ export function collectGamePackageUrls() {
     './assets/arcade/arena_teleport.jpg',
     './assets/arcade/ending_ch06.jpg',
     './assets/arcade/ending_maw.jpg',
+    './assets/arcade/ending_ch24.jpg',
+    './assets/arcade/ending_ch25.jpg',
+    './assets/arcade/ending_kachujin.jpg',
+    './assets/arcade/ending_eve.jpg',
+    './assets/arcade/ending_maria.jpg',
+    './assets/arcade/ending_nightshade.jpg',
+    './assets/arcade/ending_medea.jpg',
+    './assets/arcade/ending_ganfaul.jpg',
+    './assets/arcade/ending_vampire.jpg',
     './env/arena_lava.hdr',
     './env/arena_sci.hdr',
     './env/arena_klasik.hdr',
@@ -141,15 +150,20 @@ export async function waitForGamePackage() {
   const tapStart = document.getElementById('tapStart');
   const waitEl = tapStart?.querySelector('.wait');
   const barEl = tapStart?.querySelector('.boot-bar');
-  await unduh(WAJIB, (a, b) => {
+  // Tulisan dan persentase hanya untuk pertama kali; selanjutnya dicek diam-diam
+  let pernah = false;
+  try { pernah = !!localStorage.getItem('rift_wajib_ok'); } catch (e) {}
+  const gagal = await unduh(WAJIB, (a, b) => {
+    if (pernah) return;
     if (barEl) {
       barEl.style.animation = 'none';
       barEl.style.backgroundSize = `${persen(a, b)}% 100%`;
     }
     if (waitEl) waitEl.textContent = `Mengunduh file wajib... ${persen(a, b)}% (${a}/${b})`;
-  }).catch(() => {});
+  }).catch(() => 1);
   tapStart?.querySelector('.first-note')?.remove();
-  if (waitEl) waitEl.textContent = 'Menyiapkan game...';
+  if (!gagal) try { localStorage.setItem('rift_wajib_ok', '1'); } catch (e) {}
+  if (!pernah && waitEl) waitEl.textContent = 'Menyiapkan game...';
 }
 
 // Sisa file diunduh di belakang. Arcade dikunci sampai semuanya lengkap.
