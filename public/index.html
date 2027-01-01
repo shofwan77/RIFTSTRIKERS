@@ -34,6 +34,13 @@ figure { border: 2px solid #e60012; background: #170b20; }
 figure img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
 figcaption { padding: 8px 12px; color: #ffd9a0; }
 footer { text-align: center; padding: 0 18px 28px; font-size: 13px; color: #c9b8d0; }
+
+/* Taruh gaya pilihan download di paling bawah */
+.dl-choices { display: none; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 520px; width: 100%; }
+.dl-choices.show { display: flex; }
+.dl-option { display: flex; flex-direction: column; align-items: center; min-width: 200px; padding: 12px 20px; border-radius: 12px; border: 1px solid #ffffff55; background: #170b20e6; color: #fff3df; text-decoration: none; font: 700 15px/1.3 'Chakra Petch', sans-serif; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.dl-option:hover, .dl-option:focus-visible { transform: translateY(-2px); border-color: #ffd21f; box-shadow: 0 0 22px #ff2f6d66; }
+.dl-option small { font-weight: 500; font-size: 12px; color: #ffd9a0; letter-spacing: 0.5px; }
 </style>
 </head>
 <body>
@@ -41,6 +48,16 @@ footer { text-align: center; padding: 0 18px 28px; font-size: 13px; color: #c9b8
   <h1>RIFT STRIKERS</h1>
   <p>Game tarung 3D satu lawan satu. Taklukkan menara Arcade sampai Raja Iblis, buka hero baru, atau duel online sama temanmu.</p>
   <button id="install"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>DOWNLOAD</button>
+  <div id="dlChoices" class="dl-choices" aria-label="Download choices">
+    <a id="dlMobile" class="dl-option" href="https://github.com/shofwan77/RIFTSTRIKERS/releases/download/v1.0.0/rift-strikers.apk" download="rift-strikers.apk" rel="noopener noreferrer">
+      <span>Download for Mobile</span>
+      <small>Android (.APK)</small>
+    </a>
+    <button id="dlDesktop" type="button" class="dl-option">
+      <span>Download for Laptop / Mac</span>
+      <small>Web App (PWA)</small>
+    </button>
+  </div>
   <div id="help" role="status"></div>
 </header>
 <main>
@@ -50,24 +67,31 @@ footer { text-align: center; padding: 0 18px 28px; font-size: 13px; color: #c9b8
 </main>
 <footer>Dibikin sama Shofwan · Butuh internet buat main</footer>
 <script>
-const button = document.getElementById('install'), help = document.getElementById('help');
+const button = document.getElementById('install');
+const dlChoices = document.getElementById('dlChoices');
+const dlDesktop = document.getElementById('dlDesktop');
+const help = document.getElementById('help');
 let prompt = null;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 const say = text => { help.textContent = text; help.style.display = 'block'; };
 
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; });
-addEventListener('appinstalled', () => say('Sudah terpasang! Buka lewat ikon Rift Strikers di layar utama atau daftar aplikasimu.'));
+addEventListener('appinstalled', () => say('Installed! Open Rift Strikers from your home screen or app list.'));
 
-// Petunjuk manual buat browser yang nggak bisa pasang lewat tombol
 function guide() {
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  if (/Instagram|FBAN|FBAV|Line\/|TikTok|; wv\)/.test(ua)) return 'Kamu lagi di browser dalam aplikasi.\nBuka link ini di Chrome (Android) atau Safari (iPhone).';
-  if (ios) return 'iPhone / iPad:\n1. Pencet tombol Bagikan (kotak dengan panah ke atas)\n2. Pilih "Tambah ke Layar Utama"\n3. Pencet "Tambah"';
-  if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Edg/.test(ua)) return 'Mac (Safari):\nBuka menu File, lalu pilih "Add to Dock".';
-  return 'Buka menu browser (titik tiga), lalu pilih "Pasang aplikasi" atau "Tambahkan ke layar utama".\nKalau nggak ada, pakai Chrome atau Edge. Mungkin juga game-nya sudah terpasang.';
+  if (/Instagram|FBAN|FBAV|Line\/|TikTok|; wv\)/.test(ua)) return 'You are inside an in-app browser.\nOpen this link in Chrome (Android) or Safari (iPhone).';
+  if (ios) return 'iPhone / iPad:\n1. Tap Share (square with arrow up)\n2. Select "Add to Home Screen"\n3. Tap "Add"';
+  if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Edg/.test(ua)) return 'Mac (Safari):\nOpen the File menu, then select "Add to Dock".';
+  return 'Open the browser menu (three dots), then select "Install app" or "Add to home screen".\nIf unavailable, try Chrome or Edge, or the app may already be installed.';
 }
-button.onclick = async () => {
+
+button.onclick = () => {
+  dlChoices.classList.toggle('show');
+};
+
+dlDesktop.onclick = async () => {
   if (!prompt) return say(guide());
   prompt.prompt();
   await prompt.userChoice;
@@ -76,3 +100,30 @@ button.onclick = async () => {
 </script>
 </body>
 </html>
+```[cite: 15, 16]
+
+### Langkah Deploy Ulang & Pengujian
+
+<Steps>
+  <Step subtitle="public/index.html" title="Simpan kode index.html yang sudah diperbarui">
+    Tempel kode di atas ke `public/index.html` di repositori `RIFTSTRIKERS` lalu simpan file (`Ctrl + S`)[cite: 12, 16].
+    *Verification:* buka baris `id="dlMobile"` dan pastikan `href` menunjuk ke `[https://github.com/shofwan77/RIFTSTRIKERS/releases/download/v1.0.0/rift-strikers.apk](https://github.com/shofwan77/RIFTSTRIKERS/releases/download/v1.0.0/rift-strikers.apk)`[cite: 15, 16].
+  </Step>
+  <Step subtitle="Terminal proyek web" title="Deploy ulang ke Cloudflare Workers">
+    Di folder proyek web `RIFTSTRIKERS` (yang memiliki `wrangler.jsonc` dan folder `public`), jalankan[cite: 12]:
+    ```bash
+    npx wrangler deploy
+    ```
+    *Verification:* perintah selesai tanpa error dan situs `[https://riftstrikers.shofwanmasyaai1234.workers.dev/](https://riftstrikers.shofwanmasyaai1234.workers.dev/)` menampilkan halaman terbaru.
+  </Step>
+  <Step subtitle="Browser & HP Android" title="Uji unduhan APK dan instalasi">
+    Buka halaman game, klik **DOWNLOAD** → **Download for Mobile**, unduh `rift-strikers.apk`, lalu pasang di HP Android[cite: 15, 16].
+    *Verification:* file `rift-strikers.apk` terunduh, terpasang di HP, dan membuka game dalam orientasi *landscape*.
+  </Step>
+</Steps>
+
+<ElicitationsGroup message="Jika ada kendala setelah deploy atau pengujian:">
+  <Elicitation label="Error wrangler deploy" query="Muncul error saat menjalankan npx wrangler deploy untuk mengupdate halaman web."/>
+  <Elicitation label="Gagal instal APK di HP" query="File rift-strikers.apk gagal diinstal atau muncul peringatan saat dibuka di HP Android."/>
+  <Elicitation label="Cek PWA di laptop" query="Bagaimana cara mengecek tombol Download for Laptop / Mac (PWA) agar berjalan lancar di browser?"/>
+</ElicitationsGroup>

@@ -1,65 +1,88 @@
-// ============================================================
-// RIFT STRIKERS 3D - Service Worker (Pass-Through / Tanpa Offline)
-// ============================================================
-// Tujuan:
-// - Memenuhi syarat PWA agar tombol "Install App" muncul.
-// - TIDAK melakukan caching aset game.
-// - Semua request langsung ke jaringan, jadi game selalu
-//   memuat versi terbaru dari cloud dan tidak membebani storage.
-// ============================================================
+const CACHE_NAME = 'rift-strikers-pkg-v1';
 
-const SW_VERSION = 'rift-strikers-v1';
+// Kumpulkan path aset penting dari konfigurasi game
+const CORE_ASSETS = [
+  './',
+  './index.html',
+  './play.html',
+  './manifest.json',
+  './style.css',
+  './persona.css',
+  './script.js',
+  './persona.js',
+  './arcade.js',
+  './audio.js',
+  './fx.js',
+  './progress.js',
+  './voice-dialogues.js',
+  './assets/splash.jpg',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
+  './assets/icon-1024.png'
+];
 
-// 1. Install: langsung aktif tanpa menunggu cache
 self.addEventListener('install', (event) => {
-  console.log('[SW] Install:', SW_VERSION);
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+  );
   self.skipWaiting();
 });
 
-// 2. Activate: bersihkan cache lama (jika sebelumnya pernah ada)
 self.addEventListener('activate', (event) => {
-  console.log('[SW] Activate:', SW_VERSION);
   event.waitUntil(
-    caches.keys()
-      .then((keys) => {
-        return Promise.all(
-          keys.map((key) => {
-            console.log('[SW] Hapus cache lama:', key);
-            return caches.delete(key);
-          })
-        );
-      })
-      .then(() => self.clients.claim())
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
   );
 });
 
-// 3. Fetch: pass-through ke jaringan
+// Terima perintah pre-download paket dari layar tunggu awal
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'PREFETCH_URLS' && Array.isArray(event.data.urls)) {
+    const urls = event.data.urls;
+    event.waitUntil((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      let done = 0;
+      for (const url of urls) {
+        try {
+          const cached = await cache.match(url);
+          if (!cached) {
+            const res = await fetch(url);
+            if (res.ok) await cache.put(url, res);
+          }
+        } catch (e) {
+          // Lewati file opsional yang tidak ada agar tidak memblokir seluruh proses
+        }
+        done++;
+        const clients = await self.clients.matchAll();
+        for (const client of clients) {
+          client.postMessage({ type: 'PREFETCH_PROGRESS', done, total: urls.length });
+        }
+      }
+      const clients = await self.clients.matchAll();
+      for (const client of clients) {
+        client.postMessage({ type: 'PREFETCH_DONE', done, total: urls.length });
+      }
+    })());
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-
-  // Hanya tangani request GET. Request lain (POST, WebSocket upgrade, dll)
-  // biarkan browser menanganinya sendiri.
   if (req.method !== 'GET') return;
-
-  // Jangan ganggu request lintas-origin (CDN Three.js, PeerJS, Google Fonts,
-  // API eksternal). Biarkan browser fetch langsung.
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Untuk request same-origin: langsung fetch ke jaringan.
-  // Jika gagal (offline), kembalikan response error yang wajar
-  // supaya game tidak crash dengan unhandled rejection.
   event.respondWith(
-    fetch(req).catch((err) => {
-      console.warn('[SW] Fetch gagal (mungkin offline):', req.url, err);
-      return new Response(
-        'Offline: file tidak tersedia karena game ini butuh koneksi internet.',
-        {
-          status: 503,
-          statusText: 'Service Unavailable',
-          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+    caches.match(req).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((res) => {
+        if (res.ok && (url.pathname.includes('/assets/') || url.pathname.endsWith('.hdr'))) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
         }
-      );
+        return res;
+      });
     })
   );
 });

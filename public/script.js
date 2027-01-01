@@ -9,6 +9,7 @@ import * as Progress from './progress.js';
 import * as Arcade from './arcade.js';
 import { PROLOGUE, CHARACTERS, VOICE_STYLE } from './voice-dialogues.js';
 import { createFX, speedLines, makeCharFx, findLimbs, makeMote, fxTex, makeBackdrop } from './fx.js';
+import { waitForGamePackage } from './package-loader.js';
 
 // ========================================
 // ORIENTATION LOCK & FULLSCREEN LANDSCAPE
@@ -229,7 +230,6 @@ const ONE_SHOT_ANIMS = new Set([
 // ========================================
 let selectedKey = localStorage.getItem('rift_hero') || 'ch24';
 if (!ROSTER[selectedKey] || !Progress.isOpen(selectedKey)) selectedKey = 'ch06';
-// Arena tambahan: ukuran dan lantai disesuaikan otomatis (fit = lebar arena)
 const addArena = (key, name, desc, file, sky, arcadeOnly = false) => {
   ARENAS[key] = { ...ARENAS.hardland, name, desc, arcadeOnly, sky, fog: sky, groundTex: null, model: { file: `assets/arenas/${file}.glb`, fit: 30, rot: 0 } };
 };
@@ -319,14 +319,12 @@ const thumbCache = {};
 let animsLoaded = false;
 
 function isHdriEnabled() {
-  return true; // HDR dipakai untuk pencahayaan di semua kualitas
+  return true;
 }
 
-// ---------- ARENA 3D (.GLB) ----------
 const gltfLoader = new GLTFLoader();
 const arenaCache = {};
 
-// Gabungkan ratusan mesh kecil (koloseum) supaya ringan di HP
 function mergeByMaterial(root) {
   const groups = new Map();
   let count = 0;
@@ -357,7 +355,6 @@ function loadArenaModel(cfg) {
     if (m.fit) {
       root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(root), mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-      // Cari lantai di tengah arena: tembak ke bawah dari bawah atap
       const ray = new THREE.Raycaster(new THREE.Vector3(mid.x, box.min.y + size.y * 0.45, mid.z), new THREE.Vector3(0, -1, 0));
       const hit = ray.intersectObject(root, true)[0];
       center = [mid.x, hit ? hit.point.y : box.min.y, mid.z];
@@ -435,7 +432,6 @@ async function applyArenaSkyAndEnv(targetScene, arenaConfig, reqCheck = null) {
 async function loadFBX(path) {
   if (fbxCache[path]) return fbxCache[path];
   const fbx = await fbxLoader.loadAsync(path);
-  // Tiap unduhan Mixamo awalan tulangnya bisa beda (mixamorig9, dll.): samakan biar animasi nyambung
   const bersih = n => n.replace(/^mixamorig\d+/, 'mixamorig');
   fbx.traverse(o => { o.name = bersih(o.name); });
   fbx.animations?.forEach(clip => clip.tracks.forEach(t => { t.name = bersih(t.name); }));
@@ -596,7 +592,6 @@ async function applyLobbyTheme(key) {
   lKey.color.set(A.mainColor);
   lKey.intensity = A.mainIntensity;
 
-  // Menu memakai panorama 2D; arena 3D hanya dimuat saat pertandingan dimulai.
   const panoramaByArena = {
     ruins: 'assets/arcade/arcade_stage1_ruins.jpg',
     cave: 'assets/arcade/arcade_stage2_cave.jpg',
@@ -631,7 +626,6 @@ function updateLobbyTheme(dt) {
   lobbyThemeTimer += dt;
   if (lobbyThemeTimer >= LOBBY_THEME_DURATION) {
     lobbyThemeTimer = 0;
-    // Latar lobby cuma dari arena yang sudah terbuka
     do lobbyThemeIndex = (lobbyThemeIndex + 1) % LOBBY_THEME_KEYS.length;
     while (!Progress.isOpen(LOBBY_THEME_KEYS[lobbyThemeIndex]));
     applyLobbyTheme(LOBBY_THEME_KEYS[lobbyThemeIndex]);
@@ -850,13 +844,12 @@ function closeAllPanels() {
   settingsPanel?.classList.remove('show');
 }
 
-// ---------- DUKUNG DEVELOPER (isi data di sini) ----------
 const DONASI = {
   nomor: '085868028808',
   dompet: 'DANA',
-  atasNama: '',                   // inisial sesuai nama akun, contoh: 'A*** B***'
-  qr: 'assets/qr.jpg',            // screenshot QR terima saldo; kalau file tidak ada, disembunyikan
-  qrApp: 'DANA'                   // aplikasi asal QR tersebut
+  atasNama: '',
+  qr: 'assets/qr.jpg',
+  qrApp: 'DANA'
 };
 
 const donatePanel = document.getElementById('donatePanel');
@@ -873,7 +866,6 @@ async function copyText(text) {
     await navigator.clipboard.writeText(text);
     return true;
   } catch (e) {
-    // Cadangan untuk HP lama atau halaman tanpa https
     const box = document.createElement('textarea');
     box.value = text;
     box.readOnly = true;
@@ -1182,11 +1174,9 @@ async function renderThumb(type, key, data, imgEl) {
   } catch (e) {}
 }
 
-// Kartu terkunci: tampilkan progres dan harga; ketuk dua kali buat beli
 function updateCoins() {
   document.querySelectorAll('.coin-count').forEach(e => e.textContent = '🪙 ' + Progress.coins());
 }
-// Di layar pilih cuma ikon gembok; syarat & harga ada di Toko
 function lockCard(b, key) {
   updateCoins();
   if (Progress.isOpen(key)) return;
@@ -1195,7 +1185,6 @@ function lockCard(b, key) {
   b.onclick = openShop;
 }
 
-// Kotak dialog Toko: penjelasan, peringatan, atau konfirmasi beli
 function shopDialog(html, onYes) {
   const box = document.getElementById('shopDialog');
   box.innerHTML = `<div>${html}<footer>${onYes ? '<button data-no>Batal</button><button data-yes>Ya, beli</button>' : '<button data-no>Oke</button>'}</footer></div>`;
@@ -1269,7 +1258,7 @@ function buildArenaList() {
   const list = document.getElementById('arenaList');
   list.innerHTML = '';
   for (const [key, data] of Object.entries(ARENAS)) {
-    if (data.arcadeOnly && !Progress.TEST) continue; // mode tes: semua arena tampil
+    if (data.arcadeOnly && !Progress.TEST) continue;
     const b = document.createElement('button');
     b.className = 'pcard' + (key === selectedArenaKey ? ' selected' : '');
     b.innerHTML = `
@@ -1325,7 +1314,7 @@ document.getElementById('levelPick').onclick = e => {
   const level = e.target.dataset.level;
   if (level === undefined) return;
   document.getElementById('levelPick').classList.remove('show');
-  if (!level) return; // tombol Balik
+  if (!level) return;
   currentMode = 'ai';
   settings.difficulty = level;
   localStorage.setItem('rift_difficulty', level);
@@ -1333,7 +1322,7 @@ document.getElementById('levelPick').onclick = e => {
 };
 document.getElementById('backToLobby').onclick = () => setState('lobby');
 document.getElementById('toArenaStep').onclick = () => {
-  if (Arcade.active()) return Arcade.tower(); // arena Arcade sudah ditentukan per stage
+  if (Arcade.active()) return Arcade.tower();
   stepFighter.style.display = 'none';
   stepArena.style.display = 'flex';
   stepDot1.classList.remove('active');
@@ -1346,1883 +1335,943 @@ document.getElementById('backToFighter').onclick = () => {
   stepFighter.style.display = 'flex';
   stepDot1.classList.add('active');
   stepDot2.classList.remove('active');
-};
-
-// ========================================
-// SCENE TARUNG 3D & ARENA HDR + TEKSTUR TANAH
+};// ========================================
+// ARENA 3D & PETARUNG
 // ========================================
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#090d17');
-scene.fog = new THREE.Fog('#090d17', 24, 85);
-const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 400);
-const renderer = new THREE.WebGLRenderer({ antialias: !isCoarseTouch, powerPreference: 'high-performance' });
+scene.background = new THREE.Color(ARENAS[selectedArenaKey].sky);
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 400);
+const fightCanvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas: fightCanvas, antialias: !isCoarseTouch });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, getPixelRatioCap()));
-renderer.shadowMap.enabled = settings.quality === 'high' && !isCoarseTouch;
+renderer.shadowMap.enabled = false;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-document.getElementById('fightLayer').appendChild(renderer.domElement);
 
-const hemiLight = new THREE.HemisphereLight(0xa7c9ff, 0x271b1a, 1.35);
-scene.add(hemiLight);
-const mainLight = new THREE.DirectionalLight(0xffe6cc, 2.1);
-mainLight.position.set(-4, 12, 7);
-scene.add(mainLight);
-const rimLight = new THREE.DirectionalLight(0x66ccff, 1.6);
-rimLight.position.set(5, 4, -6);
-scene.add(rimLight);
+const fx = createFX(scene, renderer, camera, {
+  isCoarseTouch,
+  get fx() { return settings.fx; }
+});
+const lines = speedLines(document.body);
 
+let floorMesh = null;
 let arenaGroup = null;
-const atmoParticles = [];
+let hemiLight, mainLight, rimLight;
 
-function buildAtmosphereParticles() {
-  for (const p of atmoParticles) {
-    scene.remove(p);
-    p.material.dispose();
-  }
-  atmoParticles.length = 0;
-
-  const count = isCoarseTouch ? 14 : 30;
-  const color = ['scifiStage', 'teleport', 'garage'].includes(selectedArenaKey) ? 0xa9c4d6 : 0xe89a4a;
-  for (let i = 0; i < count; i++) {
-    const m = makeMote(color);
-    m.position.set((Math.random() - 0.5) * 16, Math.random() * 5, (Math.random() - 0.5) * 6);
-    m.userData.vy = 0.3 + Math.random() * 0.6;
-    m.userData.vx = (Math.random() - 0.5) * 0.3;
-    scene.add(m);
-    atmoParticles.push(m);
-  }
+function setupLights() {
+  hemiLight = new THREE.HemisphereLight(0xa7c9ff, 0x1a1423, 1.3);
+  scene.add(hemiLight);
+  mainLight = new THREE.DirectionalLight(0xffe6cc, 2.0);
+  mainLight.position.set(-4, 9, 6);
+  scene.add(mainLight);
+  rimLight = new THREE.DirectionalLight(0x7ab8ff, 0.9);
+  rimLight.position.set(5, 5, -5);
+  scene.add(rimLight);
 }
+setupLights();
 
-function updateAtmosphere(dt) {
-  for (const p of atmoParticles) {
-    p.position.y += p.userData.vy * dt;
-    p.position.x += p.userData.vx * dt;
-    if (p.position.y > 5.5) p.position.y = 0.2;
-    if (p.position.x > 8) p.position.x = -8;
-    if (p.position.x < -8) p.position.x = 8;
-  }
-}
+let arenaLoadReqId = 0;
 
-async function buildArenaVisuals() {
-  if (arenaGroup) {
-    scene.remove(arenaGroup);
-    arenaGroup.traverse(o => {
-      if (!o.userData?.owned) return;
-      o.geometry?.dispose?.();
-      if (Array.isArray(o.material)) o.material.forEach(m => m.dispose?.());
-      else o.material?.dispose?.();
-    });
-  }
-  const A = { ...ARENAS[selectedArenaKey], key: selectedArenaKey };
-  arenaGroup = new THREE.Group();
-  scene.add(arenaGroup);
+async function buildArena(key) {
+  const reqId = ++arenaLoadReqId;
+  const A = { ...ARENAS[key], key };
   scene.background = new THREE.Color(A.sky);
-  scene.fog.color.set(A.fog);
-  scene.fog.near = A.fogNear;
-  scene.fog.far = A.fogFar;
+  scene.fog = new THREE.Fog(A.fog, A.fogNear || 70, A.fogFar || 260);
   hemiLight.color.set(A.hemiSky);
   hemiLight.groundColor.set(A.hemiGround);
   mainLight.color.set(A.mainColor);
   mainLight.intensity = A.mainIntensity;
 
-  await applyArenaSkyAndEnv(scene, A);
+  await applyArenaSkyAndEnv(scene, A, () => reqId === arenaLoadReqId);
+  if (reqId !== arenaLoadReqId) return;
 
-  const group = arenaGroup;
+  if (floorMesh) { scene.remove(floorMesh); floorMesh = null; }
+  if (arenaGroup) { scene.remove(arenaGroup); arenaGroup = null; }
+  arenaGroup = new THREE.Group();
+  scene.add(arenaGroup);
+
   const stage = await loadArenaModel(A);
-  if (stage) group.add(stage);
-  else {
-    const floor = await makeDirtFloor(A, 18);
-    floor.rotation.x = -Math.PI / 2;
-    floor.userData.owned = true;
-    group.add(floor);
+  if (reqId !== arenaLoadReqId) return;
+
+  if (stage) {
+    arenaGroup.add(stage);
+  } else {
+    floorMesh = await makeDirtFloor(A, 16);
+    if (reqId !== arenaLoadReqId) return;
+    floorMesh.rotation.x = -Math.PI / 2;
+    arenaGroup.add(floorMesh);
+  }
+}
+
+async function loadAllAnimations() {
+  if (animsLoaded) return;
+  const entries = Object.entries(ANIM_FILES);
+  for (const [name, path] of entries) {
+    try {
+      const fbx = await loadFBX(path);
+      if (fbx.animations && fbx.animations.length > 0) {
+        const clip = fbx.animations[0].clone();
+        clip.name = name;
+        clip.tracks = clip.tracks.filter(t => !t.name.endsWith('.position') || t.name.includes('Hips'));
+        animClips[name] = clip;
+      }
+    } catch (e) {}
+  }
+  animsLoaded = true;
+}
+
+class Fighter {
+  constructor(key, isPlayer, fbxSource, startX, facing) {
+    this.key = key;
+    this.data = ROSTER[key];
+    this.isPlayer = isPlayer;
+    this.model = SkeletonUtils.clone(fbxSource);
+    normalizeModelHeight(this.model, 1.85);
+    scene.add(this.model);
+
+    const blobGeo = new THREE.CircleGeometry(0.55, 24);
+    blobGeo.rotateX(-Math.PI / 2);
+    const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
+    this.shadow = new THREE.Mesh(blobGeo, blobMat);
+    scene.add(this.shadow);
+
+    this.maxHp = this.data.hp;
+    this.hp = this.maxHp;
+    this.speed = this.data.speed;
+    this.x = startX;
+    this.vx = 0;
+    this.vy = 0;
+    this.facing = facing;
+    this.model.position.set(this.x, 0, 0);
+    this.model.rotation.y = this.facing === 1 ? Math.PI / 2 : -Math.PI / 2;
+
+    this.mixer = new THREE.AnimationMixer(this.model);
+    this.actions = {};
+    for (const [name, clip] of Object.entries(animClips)) {
+      const action = this.mixer.clipAction(clip);
+      if (ONE_SHOT_ANIMS.has(name)) {
+        action.setLoop(THREE.LoopOnce, 1);
+        action.clampWhenFinished = true;
+      } else {
+        action.setLoop(THREE.LoopRepeat, Infinity);
+      }
+      this.actions[name] = action;
+    }
+    this.currentAnimName = null;
+    this.playAnim('idle');
+
+    this.attack = null;
+    this.attackTimer = 0;
+    this.attackDuration = 0;
+    this.attackHitDone = false;
+    this.stun = 0;
+    this.hitAnim = 'hit';
+    this.koPlayed = false;
+    this.blocking = false;
+    this.crouching = false;
+    this.airborne = false;
+    this.walk = 0;
+    this.superEnergy = 0;
+    this.maxSuper = 100;
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.aiDecisionTimer = 0;
+    this.aiMoveDir = 0;
+    this.aiWantBlock = false;
+    this.aiWantCrouch = false;
+    this.fx = makeCharFx(this.model, scene, fxTex, findLimbs(this.model));
+    this.fx.auraColor(FIGHTER_COLOR[key] ?? 0x67e8f9);
   }
 
-  buildAtmosphereParticles();
-}
+  playAnim(name, fade = 0.08) {
+    if (!this.actions[name]) name = this.actions.idle ? 'idle' : Object.keys(this.actions)[0];
+    if (!name || !this.actions[name]) return;
+    if (this.currentAnimName === name && this.actions[name].isRunning()) return;
+    const next = this.actions[name];
+    const prev = this.currentAnimName ? this.actions[this.currentAnimName] : null;
+    next.reset();
+    next.setEffectiveTimeScale(1);
+    next.setEffectiveWeight(1);
+    if (prev && prev !== next) next.crossFadeFrom(prev, fade, false);
+    next.play();
+    this.currentAnimName = name;
+  }
 
-// ========================================
-// EFEK 3D (HIT-SPARK, PROYEKTIL, SHOCKWAVE) & COMBO
-// ========================================
-const projectiles3D = [];
-const fx = createFX(scene, { touch: isCoarseTouch, enabled: () => settings.fx });
-// Tekstur dimuat dari awal supaya pukulan pertama tidak kosong
-['smoke_01', 'smoke_04', 'smoke_07', 'dirt_02', 'scorch_01', 'scratch_01'].forEach(fxTex);
+  update(dt, opponent) {
+    this.mixer.update(dt);
+    this.fx.update(dt, this.model.position, this.attack);
 
-function spawnFireball3D(attacker, isSuper = false) {
-  const dir = Math.sign(attacker.facing || 1);
-  const art = fx.projectile(isSuper, dir);
-  art.group.position.set(attacker.x + dir * 0.9, attacker.model.position.y + 1.15, 0);
-  scene.add(art.group);
-  projectiles3D.push({
-    mesh: art.group,
-    art,
-    owner: attacker,
-    dir,
-    speed: isSuper ? 11.5 : 8.5,
-    damage: isSuper ? 110 : 42,
-    isSuper,
-    life: 2.0
-  });
-}
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) this.comboCount = 0;
+    }
 
-function removeProjectile(pr) {
-  scene.remove(pr.mesh);
-  pr.art.dispose();
-}
-
-function clearProjectiles() {
-  projectiles3D.forEach(removeProjectile);
-  projectiles3D.length = 0;
-}
-
-function updateProjectiles3D(dt) {
-  for (let i = projectiles3D.length - 1; i >= 0; i--) {
-    const pr = projectiles3D[i];
-    pr.life -= dt;
-    pr.mesh.position.x += pr.dir * pr.speed * dt;
-    pr.art.update(dt);
-
-    const target = pr.owner === player ? enemy : player;
-    if (target && !target.dead && gameState === 'fight') {
-      const dx = Math.abs(target.x - pr.mesh.position.x);
-      const dy = Math.abs((target.model.position.y + 1.0) - pr.mesh.position.y);
-      if (dx < 0.85 && dy < 1.15) {
-        damage(pr.owner, target, pr.damage, pr.isSuper);
-        removeProjectile(pr);
-        projectiles3D.splice(i, 1);
-        continue;
+    if (this.attack) {
+      this.attackTimer += dt;
+      if (!this.attackHitDone && this.attackTimer >= this.attackDuration * 0.35) {
+        this.attackHitDone = true;
+        resolveAttackHit(this, opponent);
+      }
+      if (this.attackTimer >= this.attackDuration) {
+        this.attack = null;
+        this.attackTimer = 0;
+        this.attackDuration = 0;
+        this.attackHitDone = false;
       }
     }
-    if (pr.life <= 0 || Math.abs(pr.mesh.position.x) > 10) {
-      removeProjectile(pr);
-      projectiles3D.splice(i, 1);
+
+    if (this.stun > 0) this.stun = Math.max(0, this.stun - dt);
+
+    if (this.airborne || this.model.position.y > 0) {
+      this.model.position.y += this.vy * dt;
+      this.vy -= 18 * dt;
+      if (this.model.position.y <= 0) {
+        this.model.position.y = 0;
+        this.vy = 0;
+        this.airborne = false;
+      }
+    }
+
+    this.x += this.vx * dt;
+    this.vx *= Math.pow(0.001, dt);
+    if (Math.abs(this.vx) < 0.05) this.vx = 0;
+
+    const arenaLimit = (ARENAS[selectedArenaKey]?.arenaRadius || 6.0) - 0.5;
+    this.x = Math.max(-arenaLimit, Math.min(arenaLimit, this.x));
+
+    if (opponent && gameState === 'fight' && !this.attack && this.stun <= 0 && !this.airborne) {
+      this.facing = opponent.x >= this.x ? 1 : -1;
+    }
+
+    this.model.position.x = this.x;
+    this.model.rotation.y = this.facing === 1 ? Math.PI / 2 : -Math.PI / 2;
+    this.shadow.position.set(this.x, 0.02, 0);
+
+    if (gameState === 'ko' && this.hp <= 0) {
+      if (!this.koPlayed) {
+        this.koPlayed = true;
+        this.playAnim(this.airborne || Math.abs(this.vx) > 4 ? 'flyingBack' : 'ko', 0.05);
+      }
+      return;
+    }
+
+    if (gameState === 'victory' || gameState === 'gameover') {
+      if (this.hp > 0) this.playAnim('victory', 0.15);
+      return;
+    }
+
+    if (this.attack) {
+      this.playAnim(this.attack, 0.05);
+    } else if (this.stun > 0) {
+      this.playAnim(this.hitAnim, 0.05);
+    } else if (this.blocking) {
+      this.playAnim('block', 0.08);
+    } else if (this.crouching) {
+      this.playAnim('crouch', 0.08);
+    } else if (Math.abs(this.vx) > 0.25) {
+      const movingBack = Math.sign(this.vx) !== this.facing;
+      this.playAnim(movingBack && this.actions.walkBack ? 'walkBack' : 'walk', 0.08);
+    } else {
+      this.playAnim('idle', 0.1);
     }
   }
 }
 
-// Tulisan bunyi ala komik yang muncul di tempat kena
-function floatingText(pos, text, color = '#ffe45e', size = 24) {
-  if (!settings.fx) return;
-  camera.updateMatrixWorld();
-  const v = pos.clone().add(new THREE.Vector3(0, 0.45, 0)).project(camera);
-  if (v.z > 1 || v.z < -1) return;
-  const x = (v.x + 1) / 2 * innerWidth + (Math.random() - 0.5) * 60;
-  const y = (1 - v.y) / 2 * innerHeight;
-  if (x < -40 || x > innerWidth + 40 || y < -40 || y > innerHeight + 40) return;
-  const el = document.createElement('div');
-  el.className = 'onoma';
-  el.textContent = text;
-  el.style.cssText = `left:${x}px;top:${y}px;font-size:${size * 1.5}px;color:${color};--tilt:${(Math.random() - 0.5) * 24}deg`;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 600);
-}
-
-const bigComboEl = document.getElementById('bigCombo');
-let bigComboTimer = 0;
-
-function showBigCombo(count) {
-  if (count < 2 || !bigComboEl) return;
-  bigComboEl.textContent = count + '×';
-  let color = '#ffe45e', label = '';
-  if (count >= 10) { color = '#ff3355'; label = 'SADIS!'; }
-  else if (count >= 7) { color = '#ff8844'; label = 'GILA!'; }
-  else if (count >= 5) { color = '#00f0ff'; label = 'MANTAP!'; }
-  bigComboEl.style.color = color;
-  bigComboEl.classList.add('show');
-  bigComboEl.classList.remove('shake');
-  void bigComboEl.offsetWidth;
-  bigComboEl.classList.add('shake');
-  bigComboTimer = 1.0;
-  if (label) floatingText(new THREE.Vector3(0, 2.4, 0), label, color, 34);
-}
-
-function updateBigCombo(dt) {
-  if (bigComboTimer > 0) {
-    bigComboTimer -= dt;
-    if (bigComboTimer <= 0) bigComboEl?.classList.remove('show');
+// ========================================
+// PROYEKTIL, SERANGAN & AI
+// ========================================
+const projectiles = [];
+function clearProjectiles() {
+  while (projectiles.length) {
+    const p = projectiles.pop();
+    scene.remove(p.mesh);
   }
 }
 
-// ========================================
-// WEB AUDIO API & TRANSISI
-// ========================================
-function ensureAudio() { Audio3.unlock(); }
-
-const curtainEl = document.getElementById('curtain');
-const curtainText = document.getElementById('curtainText');
-function playCurtainTransition(label, onMid) {
-  if (!curtainEl) { if (onMid) onMid(); return; }
-  curtainText.textContent = label;
-  curtainEl.classList.add('closed');
-  setTimeout(() => curtainEl.classList.add('show-text'), 360);
-  setTimeout(() => { if (onMid) onMid(); }, 680);
-  setTimeout(() => curtainEl.classList.remove('show-text'), 1150);
-  setTimeout(() => curtainEl.classList.remove('closed'), 1350);
-}
-
-// ========================================
-// PETARUNG .FBX, ANIMATIONMIXER & COMBAT
-// ========================================
-let player = null;
-let enemy = null;
-let loopStarted = false;
-
-function makeFighter(sceneObj, x, data, displayName) {
-  const model = SkeletonUtils.clone(sceneObj);
-  normalizeModelHeight(model, 1.85);
-  model.position.set(x, 0, 0);
-  model.traverse(o => {
-    if (!o.isMesh) return;
-    o.frustumCulled = false;
-    if (Array.isArray(o.material)) o.material = o.material.map(m => m.clone());
-    else if (o.material) o.material = o.material.clone();
-  });
-  const fighter = {
-    model, x, y: 0, facing: x < 0 ? 1 : -1,
-    hp: data.hp, maxHp: data.hp, speed: data.speed,
-    superEnergy: 0, maxSuper: 100,
-    name: displayName || data.name,
-    attack: null, attackTime: 0, cooldown: 0, stun: 0,
-    blocking: false, crouching: false, dodging: 0, dodgeAnim: 'dodgeF',
-    invincible: 0, aiTimer: 0, walk: 0,
-    dead: false, startX: x, attackHit: false,
-    vx: 0, vy: 0, vz: 0,
-    mixer: null, actions: {}, currentAction: null, currentAnimName: ''
-  };
-  scene.add(model);
-  fighter.shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.55, 24),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false })
-  );
-  fighter.shadow.rotation.x = -Math.PI / 2;
-  fighter.shadow.position.set(x, 0.02, 0);
-  scene.add(fighter.shadow);
-  return fighter;
-}
-
-const IN_PLACE = new Set(['walkBack', 'getUp', 'dizzy', 'headHit', 'bodyHit', 'elbow', 'bodyCombo', 'sideKick', 'mmaKick', 'knee']);
-function lockRootMotion(clip) {
-  for (const t of clip.tracks) {
-    if (!/Hips\.position$/.test(t.name)) continue;
-    const v = t.values;
-    for (let i = 3; i < v.length; i += 3) { v[i] = v[0]; v[i + 2] = v[2]; }
-  }
-}
-
-function setupMixer(f) {
-  f.mixer = new THREE.AnimationMixer(f.model);
-  f.actions = {};
-  f.currentAction = null;
-  f.currentAnimName = '';
-  for (const [name, clip] of Object.entries(animClips)) {
-    const action = f.mixer.clipAction(clip);
-    if (ONE_SHOT_ANIMS.has(name)) {
-      action.setLoop(THREE.LoopOnce);
-      action.clampWhenFinished = (name === 'ko' || name === 'flyingBack');
-    }
-    f.actions[name] = action;
-  }
-  playAnim(f, 'idle', 0);
-}
-
-const ANIM_TARGET = { hit: 0.3, headHit: 0.3, bodyHit: 0.3, getUp: 0.6, knee: 0.9, dodgeF: 0.34, dodgeB: 0.34, dodgeL: 0.34, dodgeR: 0.34 };
-
-function playAnim(f, name, fadeTime = 0.14) {
-  if (name === 'super') name = f.rageUsed && f.actions?.knee ? 'knee' : 'special';
-  if (!f.actions?.[name] && name === 'victory') name = f.actions?.cheering ? 'cheering' : 'special';
-  if (!f.actions?.[name] || f.currentAnimName === name) return;
-  const next = f.actions[name];
-  const want = attacks[name]?.duration ?? ANIM_TARGET[name];
-  const speed = want ? THREE.MathUtils.clamp(next.getClip().duration / want, 0.8, 3) : 1;
-  next.reset().setEffectiveTimeScale(speed).fadeIn(fadeTime).play();
-  if (f.currentAction !== next) f.currentAction?.fadeOut(fadeTime);
-  f.currentAction = next;
-  f.currentAnimName = name;
-}
-
-const attacks = {
-  jab:        { damage: 22, duration: 0.34, range: 2.45 },
-  cross:      { damage: 30, duration: 0.42, range: 2.65 },
-  hook:       { damage: 38, duration: 0.50, range: 2.55 },
-  uppercut:   { damage: 46, duration: 0.56, range: 2.40 },
-  kick:       { damage: 42, duration: 0.58, range: 2.95 },
-  sweep:      { damage: 36, duration: 0.55, range: 2.80 },
-  frontSweep: { damage: 40, duration: 0.56, range: 2.85 },
-  special:    { damage: 42, duration: 0.65, range: 3.10 },
-  elbow:      { damage: 40, duration: 0.55, range: 2.45 },
-  bodyCombo:  { damage: 44, duration: 0.65, range: 2.55 },
-  sideKick:   { damage: 48, duration: 0.62, range: 3.05 },
-  mmaKick:    { damage: 52, duration: 0.70, range: 2.85 },
-  super:      { damage: 120, duration: 0.95, range: 4.20 }
-};
-
-let gameState = 'menu';
-// Skor ronde untuk kedua petarung; dipakai HUD dan logika hasil pertandingan.
-let wins = [0, 0];
-let round = 1;
-let timer = 99;
-let cameraShake = 0;
-let globalSlow = 0;
-let hitStop = 0, posed = false;
-
-// Percikan di titik kena
-function spark(pos, big) {
-  const v = pos.clone().project(camera), el = document.createElement('div');
-  el.className = big ? 'spark big' : 'spark';
-  el.style.left = (v.x + 1) * 50 + '%';
-  el.style.top = (1 - v.y) * 50 + '%';
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 260);
-}
-
-// Bar Drive: 6 kotak, menghindar makan 1, isi lagi pelan-pelan
-const driveBars = [...document.querySelectorAll('#hud .side')].map(side => {
-  const d = side.appendChild(document.createElement('div'));
-  d.className = 'drive';
-  for (let i = 0; i < 6; i++) d.appendChild(document.createElement('i'));
-  return d;
-});
-const winDots = [...document.querySelectorAll('#hud .side')].map(side => {
-  const d = side.appendChild(document.createElement('div'));
-  d.className = 'wins';
-  d.append(document.createElement('i'), document.createElement('i'));
-  return d;
-});
-function updateDrive(dt) {
-  winDots.forEach((d, n) => [...d.children].forEach((c, i) => c.classList.toggle('on', i < wins[n])));
-  [player, enemy].forEach((f, n) => {
-    if (!f) return;
-    if (gameState === 'fight') f.drive = Math.min(6, (f.drive ?? 6) + dt * 0.45);
-    [...driveBars[n].children].forEach((c, i) => c.classList.toggle('on', i < Math.floor(f.drive ?? 6)));
+function spawnProjectile(attacker, colorHex = 0x38bdf8) {
+  const geo = new THREE.SphereGeometry(0.24, 12, 12);
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(attacker.x + attacker.facing * 0.8, 1.25, 0);
+  scene.add(mesh);
+  projectiles.push({
+    owner: attacker,
+    dir: attacker.facing,
+    speed: 10.5,
+    damage: 24,
+    life: 1.6,
+    mesh
   });
 }
-let combo = 0;
-let comboTime = 0;
-let comboScaling = 1.0;
-let comboChainWindow = 0;
-let hitstop = 0;
-let introTime = 0;
-let endTime = 0;
-let matchWinner = null;
-let matchReason = '';
 
-let cine = 0;
-let cineFighter = null;
-
-function canRage(f) {
-  return !!f && !f.rageUsed && f.hp > 0 && f.hp / f.maxHp < 0.25;
+function updateProjectiles(dt, p1, p2) {
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    if (isPaused) continue;
+    p.life -= dt;
+    p.mesh.position.x += p.dir * p.speed * dt;
+    const target = p.owner === p1 ? p2 : p1;
+    if (target && Math.abs(p.mesh.position.x - target.x) < 0.75 && Math.abs(p.mesh.position.y - (target.model.position.y + 1.25)) < 0.9) {
+      applyDamage(p.owner, target, p.damage, { knockback: 3.5 });
+      scene.remove(p.mesh);
+      projectiles.splice(i, 1);
+      continue;
+    }
+    if (p.life <= 0 || Math.abs(p.mesh.position.x) > 12) {
+      scene.remove(p.mesh);
+      projectiles.splice(i, 1);
+    }
+  }
 }
 
-function hitAnimFor(move) {
-  if (['jab', 'cross', 'hook', 'elbow', 'uppercut'].includes(move)) return 'headHit';
-  if (['kick', 'sideKick', 'mmaKick', 'bodyCombo'].includes(move)) return 'bodyHit';
-  return 'hit';
-}
-
-// Teriakan dibatasi supaya tidak berisik
-// Balasan saat kena pukulan keras, dibatasi 12 detik sekali
-let lastReply = 0;
-function reply(f) {
-  const lang = localStorage.getItem('rift_voice_lang') || 'id';
-  const list = CHARACTERS[f.key]?.[lang]?.reply;
-  const now = performance.now();
-  if (!list || now - lastReply < 12000 || Math.random() > 0.5) return;
-  lastReply = now;
-  Audio3.speakText(list[Math.floor(Math.random() * list.length)], { lang: lang === 'id' ? 'id-ID' : 'en-US', ...VOICE_STYLE[f.key], voiceKey: f.key });
-}
-
-function shout(f, line) {
-  const now = performance.now();
-  if (now - (f.lastShout || 0) < 2500) return;
-  f.lastShout = now;
-  if (Math.random() < 0.6) Audio3.voice(f.key + '_' + line);
-  else Audio3.bark(f.key, line);
-}
-
-// ---------- PERCAKAPAN SEBELUM BERTARUNG ----------
-const DIALOG = {
- "vs_bigvegas_ch24": [
-  [
-   "bigvegas",
-   "Hei bocah, yakin mau lawan aku? Badanmu kurus begitu."
-  ],
-  [
-   "ch24",
-   "Badan besar belum tentu cepat, Om. Coba tangkap aku."
-  ]
- ],
- "vs_bigvegas_kachujin": [
-  [
-   "bigvegas",
-   "Nona, pedangmu simpan saja. Ini urusan tinju."
-  ],
-  [
-   "kachujin",
-   "Tanpa pedang pun, aku masih bisa membuatmu berlutut."
-  ]
- ],
- "vs_bigvegas_nightshade": [
-  [
-   "bigvegas",
-   "Keluar dari bayangan! Aku tidak suka main petak umpet."
-  ],
-  [
-   "nightshade",
-   "Kamu tidak akan lihat pukulanku datang, raksasa."
-  ]
- ],
- "vs_bigvegas_vampire": [
-  [
-   "bigvegas",
-   "Kamu pucat sekali. Sudah makan belum?"
-  ],
-  [
-   "vampire",
-   "Belum. Dan kamu kelihatannya cukup mengenyangkan."
-  ]
- ],
- "vs_ch24_kachujin": [
-  [
-   "ch24",
-   "Akhirnya ketemu juga. Kali ini aku tidak akan kalah."
-  ],
-  [
-   "kachujin",
-   "Terakhir kali kamu juga bilang begitu."
-  ]
- ],
- "vs_ch24_nightshade": [
-  [
-   "ch24",
-   "Aku sudah hafal semua trikmu."
-  ],
-  [
-   "nightshade",
-   "Semua? Kamu baru lihat separuhnya."
-  ]
- ],
- "vs_ch24_vampire": [
-  [
-   "ch24",
-   "Katanya kamu abadi. Ayo kita buktikan."
-  ],
-  [
-   "vampire",
-   "Anak muda, aku sudah bertarung sebelum kakekmu lahir."
-  ]
- ],
- "vs_kachujin_nightshade": [
-  [
-   "kachujin",
-   "Orang yang bersembunyi biasanya takut kalah."
-  ],
-  [
-   "nightshade",
-   "Dan orang yang banyak bicara biasanya kalah duluan."
-  ]
- ],
- "vs_kachujin_vampire": [
-  [
-   "kachujin",
-   "Desaku hilang gara-gara makhluk sepertimu."
-  ],
-  [
-   "vampire",
-   "Dendam, ya? Darah yang marah rasanya lebih manis."
-  ]
- ],
- "vs_nightshade_vampire": [
-  [
-   "nightshade",
-   "Malam ini milikku, bukan milikmu."
-  ],
-  [
-   "vampire",
-   "Malam tidak pernah punya dua penguasa."
-  ]
- ]
+const ATTACK_SPECS = {
+  jab:        { duration: 0.28, range: 1.55, damage: 14, knockback: 1.8, hit: 'headHit', superGain: 8 },
+  cross:      { duration: 0.36, range: 1.65, damage: 22, knockback: 3.0, hit: 'headHit', superGain: 12 },
+  hook:       { duration: 0.40, range: 1.70, damage: 26, knockback: 3.6, hit: 'hit',     superGain: 14 },
+  uppercut:   { duration: 0.48, range: 1.65, damage: 32, knockback: 2.5, launch: 7.5, hit: 'headHit', superGain: 16 },
+  kick:       { duration: 0.46, range: 1.85, damage: 28, knockback: 4.5, hit: 'bodyHit', superGain: 15 },
+  sweep:      { duration: 0.44, range: 1.80, damage: 24, knockback: 2.0, splat: true, hit: 'bodyHit', superGain: 13 },
+  frontSweep: { duration: 0.42, range: 1.75, damage: 20, knockback: 2.2, hit: 'bodyHit', superGain: 11 },
+  elbow:      { duration: 0.38, range: 1.55, damage: 25, knockback: 3.2, hit: 'headHit', superGain: 14 },
+  bodyCombo:  { duration: 0.50, range: 1.70, damage: 30, knockback: 3.8, hit: 'bodyHit', superGain: 16 },
+  sideKick:   { duration: 0.46, range: 1.90, damage: 29, knockback: 4.8, hit: 'bodyHit', superGain: 15 },
+  mmaKick:    { duration: 0.52, range: 1.95, damage: 35, knockback: 5.2, launch: 5.5, hit: 'headHit', superGain: 18 },
+  knee:       { duration: 0.44, range: 1.60, damage: 31, knockback: 3.0, launch: 6.2, hit: 'bodyHit', superGain: 16 },
+  special:    { duration: 0.65, range: 2.10, damage: 48, knockback: 6.5, launch: 6.0, hit: 'headHit', costSuper: 50, superGain: 0 }
 };
-let talk = null;
 
-function startDialog() {
-  const lang = localStorage.getItem('rift_voice_lang') || 'id';
-  const makeLine = key => {
-    const data = CHARACTERS[key]?.[lang] || CHARACTERS[key]?.en;
-    const lines = data?.intro || [];
-    return { who: key, text: lines[Math.floor(Math.random() * lines.length)] || 'Prepare yourself!', file: `character_${key}` };
-  };
-  const lines = [makeLine(player.key), makeLine(enemy.key)];
-  gameState = 'dialog';
-  // Pertahankan animasi pemanasan selama dua baris pre-fight dibacakan.
-  playAnim(player, 'excited', 0.12);
-  playAnim(enemy, 'excited', 0.12);
-  talk = { lines, i: -1, t: 99, lang };
-  Audio3.duck(true);
-  nextLine();
+function hitAnimFor(attackName) {
+  return ATTACK_SPECS[attackName]?.hit || 'hit';
 }
 
-function nextLine() {
-  if (!talk) return;
-  const line = talk.lines[++talk.i];
-  if (!line) return endDialog();
-  const current = talk, index = talk.i;
-  talk.t = 12; // batas aman; normalnya lanjut begitu suara selesai
-  talk.speaker = line.who === player.key ? player : enemy;
-  document.getElementById('subName').textContent = ROSTER[line.who].name;
-  document.getElementById('subText').textContent = line.text;
-  document.getElementById('subtitle').className = talk.speaker === player ? 'show' : 'show right';
-  const style = VOICE_STYLE[line.who] || {};
-  Audio3.speakText(line.text, { lang: talk.lang === 'id' ? 'id-ID' : 'en-US', ...style, voiceKey: line.who }).then(() => { if (talk === current && talk.i === index) talk.t = 0; });
-}
+function startAttack(fighter, attackName, fromRemote = false) {
+  if (!fighter || gameState !== 'fight' || isPaused) return;
+  if (fighter.attack || fighter.stun > 0) return;
+  const spec = ATTACK_SPECS[attackName];
+  if (!spec) return;
+  if (spec.costSuper && fighter.superEnergy < spec.costSuper) return;
 
-function hideDialog() {
-  talk = null;
-  document.getElementById('subtitle').className = '';
-  Audio3.stopVoice('char');
-  Audio3.stopSpeech();
-  Audio3.duck(false);
-}
-
-function endDialog() {
-  hideDialog();
-  startRoundIntro();
-}
-
-document.getElementById('subtitle')?.addEventListener('click', () => { if (talk) endDialog(); });
-addEventListener('keydown', e => { if (e.code === 'Enter' && talk && !isPaused) endDialog(); });
-
-function addSuper(f, pts) {
-  if (!f) return;
-  f.superEnergy = Math.min(f.maxSuper, Math.max(0, f.superEnergy + pts));
-}
-
-function startAttack(f, type, isFromRemote = false) {
-  if (!f || gameState !== 'fight' || isPaused) return;
-  const canCancel = (f === player && comboChainWindow > 0 && type !== 'super');
-  if (f.dead || f.stun > 0 || (f.attack && !(canCancel && f.attackHit))) return;
-  if (f.cooldown > 0 && !canCancel) return;
-  if (f.cooldown > 0 && canCancel) { f.cooldown = 0; comboChainWindow = 0; }
-  f.currentAnimName = '';
-
-  if (f === player && (type === 'special' || type === 'super') && currentMode !== 'local2p') Progress.addSpecial();
-  if (type === 'super') {
-    const rage = canRage(f);
-    if (f.superEnergy < f.maxSuper && !rage) return;
-    if (rage) f.rageUsed = true;
-    else f.superEnergy = 0;
-    if (currentMode !== 'online') { cine = 0.8; cineFighter = f; playAnim(f, 'special', 0.05); }
-    f.invincible = 0.45;
-    f.attack = 'super';
-    f.attackTime = 0;
-    f.attackHit = false;
-    f.cooldown = attacks.super.duration + 0.08;
-    f.vx = f.facing * 5.2;
-    spawnFireball3D(f, true);
-    showMessage(rage ? 'NEKAT!' : 'PAMUNGKAS!');
-    setTimeout(() => { if (gameState === 'fight') showMessage(''); }, 800);
-    speedLines('#bfeeff', 500);
-    fx.darken(1.2);
-    fx.splash(new THREE.Vector3(f.x, 1.25, 0), FIGHTER_COLOR[f.key] || 0x2f8fe8, 3.6);
-    Audio3.sfx('super');
-    Audio3.voice(f.key + (rage ? '_rage' : '_special'));
-    cameraShake = 0.35;
-    if (currentMode === 'online' && !isFromRemote && f === player && onlineConn?.open) {
-      onlineConn.send({ type: 'attack', attack: 'super' });
-    }
-    return;
-  }
-
-  if (type === 'special') {
-    f.attack = 'special';
-    f.attackTime = 0;
-    f.attackHit = false;
-    f.cooldown = attacks.special.duration + 0.08;
-    spawnFireball3D(f, false);
-    Audio3.sfx('fire');
-    shout(f, 'special');
-    if (currentMode === 'online' && !isFromRemote && f === player && onlineConn?.open) {
-      onlineConn.send({ type: 'attack', attack: 'special' });
-    }
-    return;
-  }
-
-  if (f.crouching && (type === 'jab' || type === 'cross' || type === 'hook')) type = 'uppercut';
-
-  if (f.crouching && type === 'kick') {
-    type = Math.random() < 0.5 ? 'sweep' : 'frontSweep';
-  }
-
-  if (!isFromRemote && !f.crouching) {
-    if (f.dirX > 0.5 && (type === 'jab' || type === 'cross')) type = 'elbow';
-    else if (f.dirX < -0.5 && (type === 'jab' || type === 'cross')) type = 'bodyCombo';
-    else if (f.dirX > 0.5 && type === 'kick') type = 'sideKick';
-    else if (f.dirX < -0.5 && type === 'kick') type = 'mmaKick';
-  }
-
-  f.attack = type;
-  f.attackTime = 0;
-  f.attackHit = false;
-  f.cooldown = attacks[type].duration + 0.08;
-  const push = (type === 'kick' || type === 'hook' || type === 'sweep') ? 3.8 : 2.4;
-  f.vx = f.facing * push;
-  if (type === 'kick' || type === 'uppercut') f.vy = 3.2;
-
-  if (['kick', 'sweep', 'frontSweep', 'sideKick', 'mmaKick'].includes(type)) {
-    Audio3.sfx('kick');
+  if (spec.costSuper) {
+    fighter.superEnergy = Math.max(0, fighter.superEnergy - spec.costSuper);
+    updateHealth();
+    lines.show(650);
+    Audio3.sfx('special');
+    if (fighter.isPlayer) vibrateHP([30, 20, 50]);
   } else {
-    Audio3.sfx('punch');
+    Audio3.sfx(spec.damage >= 28 ? 'heavy' : 'light');
   }
 
-  if (['elbow', 'sideKick', 'mmaKick', 'uppercut'].includes(type)) shout(f, 'shout');
+  fighter.attack = attackName;
+  fighter.attackTimer = 0;
+  fighter.attackDuration = spec.duration;
+  fighter.attackHitDone = false;
+  fighter.vx = fighter.facing * 1.4;
+  fighter.fx.slash(attackName, fighter.facing);
 
-  if (currentMode === 'online' && !isFromRemote && f === player && onlineConn?.open) {
-    onlineConn.send({ type: 'attack', attack: type });
+  if (attackName === 'special') {
+    spawnProjectile(fighter, FIGHTER_COLOR[fighter.key] ?? 0x38bdf8);
+  }
+
+  if (!fromRemote && currentMode === 'online' && fighter === player && onlineConn?.open) {
+    onlineConn.send({ type: 'attack', attack: attackName });
   }
 }
 
-function damage(attacker, target, amount, isFinisher = false) {
-  if (!target || target.invincible > 0 || target.dead || gameState !== 'fight') return;
-  if (currentMode === 'online' && attacker === enemy && target === player) return;
+function applyDamage(attacker, defender, amount, spec = {}) {
+  if (!defender || defender.hp <= 0) return;
+  const blocked = defender.blocking && !spec.splat;
+  const finalDmg = blocked ? Math.max(1, Math.round(amount * 0.2)) : Math.round(amount);
+  defender.hp = Math.max(0, defender.hp - finalDmg);
+  attacker.superEnergy = Math.min(attacker.maxSuper, attacker.superEnergy + (spec.superGain || 8));
 
-  const blocked = target.blocking && !isFinisher;
-  let finalDamage = amount;
-  if (blocked) finalDamage *= 0.15;
-  const counter = !blocked && !!target.attack;
-  if (counter) finalDamage *= 1.2;
-  const move = attacker.attack;
-  let launch = 0;
-  let splat = false;
-  if (attacker === player && !blocked) {
-    stats.hits++;
-    stats.maxCombo = Math.max(stats.maxCombo, combo + 1);
-    finalDamage *= comboScaling;
-    comboScaling = Math.max(0.35, comboScaling * 0.88);
-  }
-  target.hp = Math.max(0, target.hp - finalDamage);
-
-  addSuper(attacker, blocked ? 5 : (isFinisher ? 0 : 14));
-  addSuper(target, blocked ? 8 : 16);
-  sf6Hit(attacker, target, blocked, counter, finalDamage);
-
-  const pos = target.model.position.clone();
-  pos.y = 1.35;
-  const kind = blocked ? 'block' : (isFinisher ? 'super' : (finalDamage >= 30 ? 'heavy' : 'light'));
-  fx.hit(pos, kind, attacker.facing);
-  const paint = FIGHTER_COLOR[attacker.key] || 0xf5a623;
-  if (kind === 'heavy' || kind === 'super') fx.splash(pos, paint, kind === 'super' ? 4.2 : 2.6);
-  else if (counter) fx.splash(pos, paint, 2.6);
-  if (counter) globalSlow = 0.22;
-  if (kind === 'block') floatingText(pos, 'TAK!', '#d6f0ff', 16);
-  else if (kind === 'super') { speedLines(); floatingText(pos, 'DUAAR!', '#8fe4ff', 34); fx.mark(target.model.position, 'scorch_01', 2.2); }
-  else if (kind === 'heavy') floatingText(pos, ['BUK!', 'DUAK!', 'JDAK!'][Math.random() * 3 | 0], '#ffb020', 26);
-  Audio3.sfx(blocked ? 'block' : (isFinisher || finalDamage >= 36 ? 'heavy' : 'hit'));
-  cameraShake = blocked ? 0.06 : (isFinisher ? 0.34 : 0.18);
-  hitstop = blocked ? 0.035 : (isFinisher ? 0.14 : (finalDamage >= 30 ? 0.09 : 0.055));
-
-  if (target === player) {
-    vibrateHP(isFinisher || finalDamage >= 30 ? [55, 30, 80] : 30);
-  }
-
-  if (!blocked) {
-    target.stun = 0.28;
-    target.hitAnim = hitAnimFor(move);
-    if (finalDamage >= 30 && target.hp > 0) reply(target);
-    globalSlow = Math.max(globalSlow, isFinisher ? 0.08 : 0.03);
-    if (settings.fx) {
-      hitStop = isFinisher ? 0.14 : 0.06;
-      cameraShake = Math.max(cameraShake, isFinisher ? 0.3 : 0.08);
-      spark(pos, isFinisher);
+  if (blocked) {
+    defender.vx = attacker.facing * 2.0;
+    Audio3.sfx('block');
+    fx.hit(new THREE.Vector3(defender.x, 1.3, 0), 'block', attacker.facing);
+  } else {
+    defender.stun = spec.splat ? 0.85 : 0.28;
+    defender.hitAnim = spec.hit || 'hit';
+    defender.vx = attacker.facing * (spec.knockback || 3.0);
+    if (spec.launch) {
+      defender.airborne = true;
+      defender.vy = spec.launch;
     }
-    target.vx = attacker.facing * (isFinisher ? 6.5 : 3.2);
-    target.attack = null;
-
-    // Launcher: uppercut melempar lawan, pukulan berikutnya menahannya di udara
-    if (target.airborne) {
-      target.juggle++;
-      if (target.juggle <= 6) launch = Math.max(1.8, 4.2 - target.juggle * 0.4);
-      target.vx = attacker.facing * 1.6;
-    } else if (move === 'uppercut' || (counter && move === 'kick')) {
-      target.juggle = 0;
-      launch = 7;
-      target.vx = attacker.facing * 1.2;
-    }
-    if (launch) { target.airborne = true; target.getUp = false; target.vy = launch; }
-
-    // Wall splat: serangan berat di tepi arena
-    const edge = Math.min(ARENAS[selectedArenaKey]?.arenaRadius || 6.5, 6.2) - 0.4;
-    const heavy = isFinisher || ['hook', 'kick', 'sideKick', 'mmaKick', 'elbow'].includes(move);
-    if (heavy && !target.airborne && !target.splatted && target.x * attacker.facing >= edge) {
-      splat = true;
-      target.splatted = true;
-      target.stun = 0.9;
-      target.vx = 0;
-      finalDamage += 20;
-      target.hp = Math.max(0, target.hp - 20);
-      showCall('NABRAK!');
-      cameraShake = 0.4;
-    } else if (counter) showCall('KEBACA!');
-    else if (launch >= 7) showCall('TERBANG!');
     if (attacker === player) {
-      combo++;
-      comboTime = 1.4;
-      comboChainWindow = 0.42;
-      document.getElementById('combo').textContent = combo > 1 ? combo + '× beruntun' : '';
-      showBigCombo(combo);
+      attacker.comboCount += 1;
+      attacker.comboTimer = 1.6;
+      showCombo(attacker.comboCount);
     }
+    cameraShake = finalDmg >= 35 ? 0.24 : 0.14;
+    Audio3.sfx(finalDmg >= 35 ? 'heavy' : 'hit');
+    fx.hit(new THREE.Vector3(defender.x, 1.35, 0), finalDmg >= 35 ? 'heavy' : 'light', attacker.facing);
+    if (defender === player) vibrateHP(finalDmg >= 35 ? [40, 20, 40] : 25);
   }
+
   updateHealth();
 
-  const isKO = target.hp <= 0;
-  if (currentMode === 'online' && attacker === player && target === enemy && onlineConn?.open) {
+  if (currentMode === 'online' && attacker === player && onlineConn?.open) {
     onlineConn.send({
       type: 'hit_confirm',
-      amount: finalDamage,
+      amount: finalDmg,
       blocked,
-      ko: isKO,
-      launch,
-      splat
+      launch: spec.launch || 0,
+      splat: !!spec.splat,
+      ko: defender.hp <= 0
     });
   }
 
-  if (isKO) {
-    target.vx = attacker.facing * 8.5;
-    target.vy = 5.2;
-    finishByKO(attacker, target);
-    fx.slam(target.model.position, true);
-    fx.splash(pos, FIGHTER_COLOR[attacker.key] || 0xe2231a, 4.5);
-    speedLines('#fff', 420);
-    floatingText(pos, 'K.O.!', '#ff3355', 42);
+  if (defender.hp <= 0 && gameState === 'fight') {
+    finishByKO(attacker, defender);
   }
 }
 
-// ========================================
-// MULTI-TOUCH D-PAD / JOYSTICK & 4 TOMBOL SF
-// ========================================
-const input = { x: 0, y: 0 };
-const joy = document.getElementById('joy');
-const knob = document.getElementById('knob');
-let joyTouchId = null;
-
-function joyFromTouch(clientX, clientY) {
-  if (!joy || !knob) return;
-  const r = joy.getBoundingClientRect();
-  const cx = r.left + r.width / 2;
-  const cy = r.top + r.height / 2;
-  const max = r.width * 0.34;
-  let dx = clientX - cx;
-  let dy = clientY - cy;
-  const d = Math.hypot(dx, dy);
-  if (d > max) { dx = dx / d * max; dy = dy / d * max; }
-  input.x = dx / max;
-  input.y = dy / max;
-  knob.style.transform = `translate(${dx}px,${dy}px)`;
-}
-
-function resetJoyTouch() {
-  joyTouchId = null;
-  input.x = 0;
-  input.y = 0;
-  if (knob) knob.style.transform = 'translate(0px,0px)';
-}
-
-joy?.addEventListener('touchstart', e => {
-  e.preventDefault();
-  ensureAudio();
-  if (joyTouchId === null && e.changedTouches.length > 0) {
-    const t = e.changedTouches[0];
-    joyTouchId = t.identifier;
-    joyFromTouch(t.clientX, t.clientY);
-  }
-}, { passive: false });
-
-joy?.addEventListener('touchmove', e => {
-  e.preventDefault();
-  if (joyTouchId === null) return;
-  for (let i = 0; i < e.changedTouches.length; i++) {
-    const t = e.changedTouches[i];
-    if (t.identifier === joyTouchId) {
-      joyFromTouch(t.clientX, t.clientY);
-      break;
-    }
-  }
-}, { passive: false });
-
-function onJoyEnd(e) {
-  if (joyTouchId === null) return;
-  for (let i = 0; i < e.changedTouches.length; i++) {
-    if (e.changedTouches[i].identifier === joyTouchId) {
-      resetJoyTouch();
-      break;
-    }
-  }
-}
-joy?.addEventListener('touchend', onJoyEnd, { passive: false });
-joy?.addEventListener('touchcancel', onJoyEnd, { passive: false });
-
-document.querySelectorAll('[data-sf]').forEach(btn => {
-  const sfType = btn.dataset.sf;
-  btn.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    ensureAudio();
-    if (isPaused) return;
-    btn.classList.add('active-press');
-    if (sfType === 'punch') {
-      const chain = ['jab', 'cross', 'hook', 'uppercut'];
-      startAttack(player, chain[Math.min(combo, 99) % chain.length]);
-    } else if (sfType === 'dodge') {
-      dodge(player);
-    } else {
-      startAttack(player, sfType);
-    }
-  });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
-    btn.addEventListener(ev, () => btn.classList.remove('active-press'));
-  }
-});
-
-const keys = {};
-addEventListener('keydown', e => {
-  if (e.code === 'Escape' || e.code === 'KeyP') { togglePause(); return; }
-  if (isPaused) return;
-  keys[e.code] = true;
-  if (e.repeat) return;
-  if (e.code === 'KeyF' || e.code === 'KeyJ') startAttack(player, 'jab');
-  if (e.code === 'KeyG') startAttack(player, 'cross');
-  if (e.code === 'KeyH') startAttack(player, 'hook');
-  if (e.code === 'KeyB' || e.code === 'KeyK') startAttack(player, 'kick');
-  if (e.code === 'KeyR' || e.code === 'KeyL') startAttack(player, 'special');
-  if (e.code === 'KeyU') startAttack(player, 'super');
-  if (e.code === 'Space') dodge(player);
-});
-addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-
-function getMoveAxis() {
-  let x = input.x;
-  let y = input.y;
-  if (keys.KeyA || keys.ArrowLeft) x -= 1;
-  if (keys.KeyD || keys.ArrowRight) x += 1;
-  if (keys.KeyW || keys.ArrowUp) y -= 1;
-  if (keys.KeyS || keys.ArrowDown) y += 1;
-
-  const pads = getPads();
-  // Stik 1 = Player 1 (di Lokal 2P, stik 2 = Player 2)
-  const pad = pads[0];
-  if (pad) {
-    const dz = 0.22;
-    if (Math.abs(pad.axes[0] || 0) > dz) x += pad.axes[0];
-    if (Math.abs(pad.axes[1] || 0) > dz) y += pad.axes[1];
-  }
-
-  const len = Math.hypot(x, y);
-  if (len > 1) { x /= len; y /= len; }
-  if (player) player.dirX = x * player.facing;
-  if (pad) {
-    if (justPressed(pad, 0)) startAttack(player, 'jab');
-    if (justPressed(pad, 1)) startAttack(player, 'kick');
-    if (justPressed(pad, 2)) startAttack(player, 'special');
-    if (justPressed(pad, 3)) dodge(player);
-    if (justPressed(pad, 5)) startAttack(player, 'super');
-  }
-
-  if (player && gameState === 'fight' && player.stun <= 0 && !player.dead && !player.attack) {
-    const movingAway = Math.abs(x) > 0.25 && (x * player.facing < -0.2);
-    player.blocking = movingAway || !!keys.KeyC;
-    player.crouching = y > 0.45;
-    if (y < -0.55 && player.model.position.y <= 0.01 && player.vy <= 0) {
-      player.vy = 6.4;
-      fx.dust(player.model.position, 3, 0.6);
-      Audio3.sfx('jump');
-    }
-  } else if (player) {
-    player.blocking = false;
-    player.crouching = false;
-  }
-
-  return { x, y };
-}
-
-function dodge(f) {
-  if (!f || f.cooldown > 0 || f.stun > 0 || gameState !== 'fight' || isPaused) return;
-  if ((f.drive ?? 6) < 1) return;
-  f.drive = (f.drive ?? 6) - 1;
-  f.dodging = 0.34;
-  f.invincible = 0.24;
-  f.cooldown = 0.5;
-  f.dodgeAnim = 'dodgeB';
-  f.vx = -f.facing * 5.5;
-  fx.dust(f.model.position, 4, 0.7);
-  Audio3.sfx('dodge');
-}
-
-function getPads() {
-  return navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
-}
-
-const padHeld = {};
-function justPressed(pad, i) {
-  const k = pad.index + ':' + i;
-  const now = !!pad.buttons[i]?.pressed;
-  const was = padHeld[k];
-  padHeld[k] = now;
-  return now && !was;
-}
-
-function updateGamepadP2(dt) {
-  if (!enemy || enemy.dead || enemy.stun > 0 || gameState !== 'fight') return;
-  const pads = getPads();
-  const pad = pads[1];
-  if (!pad) return;
-  const dz = 0.22;
-  const gx = Math.abs(pad.axes[0] || 0) > dz ? pad.axes[0] : 0;
-  const gy = Math.abs(pad.axes[1] || 0) > dz ? pad.axes[1] : 0;
-  enemy.blocking = !enemy.attack && gx * enemy.facing < -0.2;
-  enemy.crouching = gy > 0.45;
-  enemy.dirX = gx * enemy.facing;
-  if (gy < -0.55 && enemy.model.position.y <= 0.01 && enemy.vy <= 0) enemy.vy = 6.4;
-  if (enemy.dodging <= 0 && !enemy.attack) {
-    enemy.x += gx * enemy.speed * (enemy.blocking ? 0.35 : 1) * dt;
-  }
-  if (justPressed(pad, 0)) startAttack(enemy, 'jab');
-  if (justPressed(pad, 1)) startAttack(enemy, 'kick');
-  if (justPressed(pad, 2)) startAttack(enemy, 'special');
-  if (justPressed(pad, 3)) dodge(enemy);
-  if (justPressed(pad, 5)) startAttack(enemy, 'super');
-}
-
-// Tiap tingkat beda cara mikirnya, bukan cuma beda angka kecepatan
-const AI_LEVELS = {
-  // jeda antar serangan, peluang nangkis/menghindar/menghukum, laju jalan, kombo maksimal
-  easy:   { wait: [0.55, 1.0], block: 0.3,  dodge: 0.08, punish: 0.25, move: 0.8,  combo: 2, attack: 0.85, superUse: 0.6, moves: ['jab', 'cross', 'hook', 'kick', 'sweep', 'uppercut'] },
-  normal: { wait: [0.15, 0.4], block: 0.75, dodge: 0.3,  punish: 0.85, move: 1.15, combo: 4, attack: 1,    superUse: 1,   moves: ['jab', 'cross', 'hook', 'kick', 'sweep', 'uppercut'] },
-  hard:   { wait: [0.05, 0.16], block: 0.92, dodge: 0.5,  punish: 1,    move: 1.45, combo: 6, attack: 1,    superUse: 1,   moves: ['jab', 'cross', 'hook', 'kick', 'sweep', 'uppercut'] }
-};
-
-function updateAI(dt) {
-  if (!enemy || gameState !== 'fight' || enemy.stun > 0 || enemy.dead) { if (enemy) enemy.chain = 0; return; }
-  const ai = AI_LEVELS[Arcade.active() ? Arcade.level() : settings.difficulty] || AI_LEVELS.normal;
-  const dx = player.x - enemy.x;
+function resolveAttackHit(attacker, defender) {
+  if (!attacker || !defender || defender.hp <= 0) return;
+  const spec = ATTACK_SPECS[attacker.attack];
+  if (!spec) return;
+  const dx = defender.x - attacker.x;
+  const inFront = dx * attacker.facing >= -0.35;
   const dist = Math.abs(dx);
-  const dir = dist > 0.01 ? Math.sign(dx) : 0;
-  enemy.aiTimer -= dt;
-  const inRange = ai.moves.filter(m => attacks[m] && attacks[m].range > dist);
-  const hit = () => startAttack(enemy, inRange[Math.random() * inRange.length | 0]);
-
-  // Sekali tiap serangan pemain: putuskan mau nangkis, menghindar, atau diam
-  if (!player.attack) {
-    // Pemain baru selesai menyerang: hukum balik
-    if (enemy.saw && !enemy.attack && inRange.length && Math.random() < ai.punish) { hit(); enemy.chain = ai.combo - 1; }
-    enemy.saw = false;
-    enemy.guard = false;
-  } else if (!enemy.saw) {
-    enemy.saw = true;
-    enemy.guard = Math.random() < ai.block;
-    if (dist < 2.6 && Math.random() < ai.dodge) dodge(enemy);
-  }
-
-  if (!enemy.attack) {
-    enemy.blocking = !!enemy.guard && dist <= 2.25;
-    if (dist > 1.9) enemy.x += dir * enemy.speed * 0.75 * ai.move * dt;
-    else if (dist < 1.0) enemy.x -= dir * enemy.speed * 0.42 * ai.move * dt;
-    // Lanjutkan kombo
-    if (enemy.chain > 0 && inRange.length && !enemy.blocking) { enemy.chain--; hit(); }
-  }
-
-  if (enemy.aiTimer <= 0 && !enemy.attack && !enemy.blocking) {
-    enemy.aiTimer = ai.wait[0] + Math.random() * (ai.wait[1] - ai.wait[0]);
-    if (Math.random() > ai.attack) return;
-    if ((enemy.superEnergy >= enemy.maxSuper || canRage(enemy)) && dist < 3.8 && Math.random() < ai.superUse) {
-      startAttack(enemy, 'super');
-    } else if (inRange.length) {
-      hit();
-      enemy.chain = Math.random() * ai.combo | 0;
-    } else if (dist > 2.8 && Math.random() < 0.45) {
-      startAttack(enemy, 'special');
-    }
+  const dy = Math.abs((defender.model.position.y || 0) - (attacker.model.position.y || 0));
+  if (inFront && dist <= spec.range && dy < 1.3) {
+    applyDamage(attacker, defender, spec.damage, spec);
   }
 }
 
-function animateFighter(f, dt) {
-  if (!f.mixer) return;
-  f.mixer.update(dt);
-  if (f.dead) { playAnim(f, f.actions.flyingBack ? 'flyingBack' : 'ko', 0.12); return; }
-  if (f.airborne) { playAnim(f, f.actions.flyingBack ? 'flyingBack' : 'ko', 0.08); return; }
-  if (f.stun > 0) {
-    let n = f.splatted && f.actions.dizzy ? 'dizzy' : (f.getUp && f.actions.getUp ? 'getUp' : (f.hitAnim || 'hit'));
-    playAnim(f, f.actions[n] ? n : 'hit', 0.08);
-    return;
-  }
-  f.getUp = false;
-  if (f.dodging > 0) { playAnim(f, f.dodgeAnim || 'dodgeB', 0.06); return; }
-  if (f.attack) {
-    const a = attacks[f.attack];
-    f.attackTime += dt;
-    const p = Math.min(1, f.attackTime / a.duration);
-    playAnim(f, f.attack, 0.08);
-    if (f.attack !== 'special' && f.attack !== 'super' && p > 0.25 && p < 0.75 && !f.attackHit) {
-      const target = f === player ? enemy : player;
-      const distance = Math.abs(target.x - f.x);
-      const yDiff = Math.abs(target.model.position.y - f.model.position.y);
-      if (distance < a.range && yDiff < (target.airborne ? 2.6 : 1.2)) {
-        const inFront = (target.x - f.x) * f.facing > -0.25;
-        if (inFront) { f.attackHit = true; damage(f, target, a.damage, f.attack === 'super'); }
+function updateAI(ai, target, dt) {
+  if (!ai || !target || ai.hp <= 0 || target.hp <= 0 || gameState !== 'fight' || isPaused) return;
+  if (ai.attack || ai.stun > 0) return;
+
+  const diff = settings.difficulty || 'normal';
+  const reactInterval = diff === 'easy' ? 0.55 : diff === 'hard' ? 0.22 : 0.36;
+  const atkChance = diff === 'easy' ? 0.32 : diff === 'hard' ? 0.78 : 0.55;
+  const blockChance = diff === 'easy' ? 0.15 : diff === 'hard' ? 0.52 : 0.32;
+
+  ai.aiDecisionTimer -= dt;
+  if (ai.aiDecisionTimer <= 0) {
+    ai.aiDecisionTimer = reactInterval;
+    const dx = target.x - ai.x;
+    const dist = Math.abs(dx);
+    const dir = dx >= 0 ? 1 : -1;
+
+    ai.blocking = false;
+    ai.crouching = false;
+
+    if (target.attack && dist < 2.2 && Math.random() < blockChance) {
+      ai.blocking = true;
+      ai.aiMoveDir = 0;
+      return;
+    }
+
+    if (dist > 1.85) {
+      ai.aiMoveDir = dir;
+      if (ai.superEnergy >= 50 && dist > 3.2 && Math.random() < atkChance * 0.45) {
+        ai.aiMoveDir = 0;
+        startAttack(ai, 'special');
+      }
+    } else {
+      ai.aiMoveDir = Math.random() < 0.25 ? -dir : 0;
+      if (Math.random() < atkChance) {
+        const pool = ['jab', 'cross', 'hook', 'kick', 'uppercut', 'sweep', 'elbow', 'sideKick', 'knee'];
+        if (ai.superEnergy >= 50 && Math.random() < 0.25) {
+          startAttack(ai, 'special');
+        } else {
+          startAttack(ai, pool[Math.floor(Math.random() * pool.length)]);
+        }
       }
     }
-    if (f.attackTime >= a.duration) f.attack = null;
-    return;
   }
-  const foe = f === player ? enemy : player;
-  if (f.blocking && !foe.attack && f.walk > 0.1 && f.actions.walkBack) playAnim(f, 'walkBack', 0.14);
-  else if (f.blocking) playAnim(f, 'block', 0.1);
-  else if (f.crouching) playAnim(f, 'crouch', 0.12);
-  else if (f.walk > 0.1) playAnim(f, 'walk', 0.14);
-  else playAnim(f, 'idle', 0.18);
+
+  if (!ai.blocking && !ai.crouching) {
+    ai.vx = ai.aiMoveDir * ai.speed * (diff === 'hard' ? 1.05 : diff === 'easy' ? 0.8 : 0.92);
+  } else {
+    ai.vx = 0;
+  }
 }
 
 // ========================================
-// LOGIKA RONDE (K.O. LANGSUNG TAMAT / SERI LANJUT / RONDE 3 CEK HP)
+// KONTROL KEYBOARD, TOUCH & GAMEPAD
 // ========================================
+const keysDown = new Set();
+const touchState = { left: false, right: false, crouch: false, block: false };
+
+window.addEventListener('keydown', e => {
+  keysDown.add(e.code);
+  if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
+  if (!player || gameState !== 'fight' || isPaused) return;
+  if (e.code === 'KeyJ' || e.code === 'KeyZ') startAttack(player, 'jab');
+  if (e.code === 'KeyK' || e.code === 'KeyX') startAttack(player, 'cross');
+  if (e.code === 'KeyL' || e.code === 'KeyC') startAttack(player, 'kick');
+  if (e.code === 'KeyU') startAttack(player, 'hook');
+  if (e.code === 'KeyI') startAttack(player, 'uppercut');
+  if (e.code === 'KeyO') startAttack(player, 'sweep');
+  if (e.code === 'KeyH' || e.code === 'Space') startAttack(player, 'special');
+});
+
+window.addEventListener('keyup', e => {
+  keysDown.delete(e.code);
+});
+
+function bindTouchControls() {
+  const mapHold = (id, prop) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const on = ev => { ev.preventDefault(); touchState[prop] = true; el.classList.add('active'); };
+    const off = ev => { ev.preventDefault(); touchState[prop] = false; el.classList.remove('active'); };
+    el.addEventListener('pointerdown', on);
+    el.addEventListener('pointerup', off);
+    el.addEventListener('pointercancel', off);
+    el.addEventListener('pointerleave', off);
+  };
+  mapHold('btnLeft', 'left');
+  mapHold('btnRight', 'right');
+  mapHold('btnCrouch', 'crouch');
+  mapHold('btnBlock', 'block');
+
+  const mapTap = (id, atk) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('pointerdown', ev => {
+      ev.preventDefault();
+      el.classList.add('active');
+      if (player) startAttack(player, atk);
+    });
+    const clear = () => el.classList.remove('active');
+    el.addEventListener('pointerup', clear);
+    el.addEventListener('pointercancel', clear);
+    el.addEventListener('pointerleave', clear);
+  };
+  mapTap('btnPunch', 'jab');
+  mapTap('btnKick', 'kick');
+  mapTap('btnHeavy', 'uppercut');
+  mapTap('btnSpecial', 'special');
+}
+bindTouchControls();
+
+function updatePlayerInput(p, dt) {
+  if (!p || p.hp <= 0 || gameState !== 'fight' || isPaused) return;
+  if (p.attack || p.stun > 0) return;
+
+  let move = 0;
+  if (keysDown.has('KeyA') || keysDown.has('ArrowLeft') || touchState.left) move -= 1;
+  if (keysDown.has('KeyD') || keysDown.has('ArrowRight') || touchState.right) move += 1;
+
+  p.crouching = keysDown.has('KeyS') || keysDown.has('ArrowDown') || touchState.crouch;
+  p.blocking = !p.crouching && (keysDown.has('ShiftLeft') || keysDown.has('ShiftRight') || touchState.block);
+
+  if (currentMode === 'local2p' && enemy && enemy.hp > 0 && !enemy.attack && enemy.stun <= 0) {
+    const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+    if (pads[1]) {
+      const gp2 = pads[1];
+      const lx2 = gp2.axes[0] || 0;
+      let m2 = 0;
+      if (lx2 < -0.35 || gp2.buttons[14]?.pressed) m2 -= 1;
+      if (lx2 > 0.35 || gp2.buttons[15]?.pressed) m2 += 1;
+      enemy.blocking = !!gp2.buttons[4]?.pressed;
+      enemy.vx = enemy.blocking ? 0 : m2 * enemy.speed;
+      if (gp2.buttons[0]?.pressed) startAttack(enemy, 'jab');
+      if (gp2.buttons[1]?.pressed) startAttack(enemy, 'kick');
+      if (gp2.buttons[2]?.pressed) startAttack(enemy, 'cross');
+      if (gp2.buttons[3]?.pressed) startAttack(enemy, 'special');
+    }
+  }
+
+  if (navigator.getGamepads) {
+    const gp = navigator.getGamepads()[0];
+    if (gp) {
+      const lx = gp.axes[0] || 0;
+      if (lx < -0.35 || gp.buttons[14]?.pressed) move = -1;
+      if (lx > 0.35 || gp.buttons[15]?.pressed) move = 1;
+      if (gp.buttons[4]?.pressed) p.blocking = true;
+      if (gp.buttons[0]?.pressed) startAttack(p, 'jab');
+      if (gp.buttons[1]?.pressed) startAttack(p, 'kick');
+      if (gp.buttons[2]?.pressed) startAttack(p, 'cross');
+      if (gp.buttons[3]?.pressed) startAttack(p, 'special');
+    }
+  }
+
+  if (p.blocking || p.crouching) {
+    p.vx = 0;
+  } else {
+    p.vx = move * p.speed;
+  }
+}
+
+// ========================================
+// HUD, DIALOG & ALUR PERTARUNGAN
+// ========================================
+let player = null;
+let enemy = null;
+let gameState = 'menu';
+let round = 1;
+let timer = 99;
+let timerAccum = 0;
+let cameraShake = 0;
+
+function showMessage(text) {
+  const el = document.getElementById('centerMsg');
+  if (!el) return;
+  if (!text) {
+    el.style.display = 'none';
+    el.textContent = '';
+  } else {
+    el.style.display = 'block';
+    el.textContent = text;
+  }
+}
+
+function showCombo(count) {
+  const el = document.getElementById('comboBox');
+  if (!el) return;
+  if (count >= 2) {
+    el.style.display = 'block';
+    el.textContent = `${count} HIT COMBO!`;
+  } else {
+    el.style.display = 'none';
+  }
+}
+
 function updateHealth() {
   if (!player || !enemy) return;
-  document.getElementById('php').style.width = Math.max(0, (player.hp / player.maxHp) * 100) + '%';
-  document.getElementById('ehp').style.width = Math.max(0, (enemy.hp / enemy.maxHp) * 100) + '%';
+  const p1Pct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
+  const p2Pct = Math.max(0, Math.min(100, (enemy.hp / enemy.maxHp) * 100));
+  const p1Bar = document.getElementById('p1Bar');
+  const p2Bar = document.getElementById('p2Bar');
+  if (p1Bar) p1Bar.style.width = `${p1Pct}%`;
+  if (p2Bar) p2Bar.style.width = `${p2Pct}%`;
 
-  const s1 = Math.round((player.superEnergy / player.maxSuper) * 100);
-  const s2 = Math.round((enemy.superEnergy / enemy.maxSuper) * 100);
-  const p1Bar = document.getElementById('p1SuperBar');
-  const p2Bar = document.getElementById('p2SuperBar');
-  const sfSuperBtn = document.getElementById('sfBtnSUPER');
-  if (p1Bar) {
-    p1Bar.style.width = s1 + '%';
-    p1Bar.classList.toggle('ready', s1 >= 100);
-  }
-  if (p2Bar) {
-    p2Bar.style.width = s2 + '%';
-    p2Bar.classList.toggle('ready', s2 >= 100);
-  }
-  document.getElementById('p1SuperPct').textContent = s1 + '%';
-  document.getElementById('p2SuperPct').textContent = s2 + '%';
-  if (s1 >= 100 && sfSuperBtn && !sfSuperBtn.classList.contains('ready') && gameState === 'fight') Audio3.sfx('ready');
-  sfSuperBtn?.classList.toggle('ready', s1 >= 100 || canRage(player));
-  // Jejak damage (bar putih menyusul) & peringatan darah sekarat
-  document.getElementById('phpGhost').style.width = document.getElementById('php').style.width;
-  document.getElementById('ehpGhost').style.width = document.getElementById('ehp').style.width;
-  document.getElementById('php').classList.toggle('low', player.hp / player.maxHp < 0.25);
-  document.getElementById('ehp').classList.toggle('low', enemy.hp / enemy.maxHp < 0.25);
+  const p1Super = document.getElementById('p1Super');
+  const p2Super = document.getElementById('p2Super');
+  if (p1Super) p1Super.style.width = `${Math.min(100, (player.superEnergy / player.maxSuper) * 100)}%`;
+  if (p2Super) p2Super.style.width = `${Math.min(100, (enemy.superEnergy / enemy.maxSuper) * 100)}%`;
 }
 
-function showCall(text) {
-  showMessage(text);
+function showDialog(speaker, text, onNext) {
+  const box = document.getElementById('dialogBox');
+  if (!box) { onNext?.(); return; }
+  document.getElementById('dialogSpeaker').textContent = speaker;
+  document.getElementById('dialogText').textContent = text;
+  box.classList.add('show');
+  const btn = document.getElementById('dialogNext');
+  const advance = () => {
+    box.classList.remove('show');
+    btn?.removeEventListener('click', advance);
+    onNext?.();
+  };
+  btn?.addEventListener('click', advance);
+}
+
+function hideDialog() {
+  document.getElementById('dialogBox')?.classList.remove('show');
+}
+
+function playCurtainTransition(label, done) {
+  const c = document.getElementById('curtain');
+  if (!c) { done?.(); return; }
+  c.textContent = label || '';
+  c.classList.add('show');
   setTimeout(() => {
-    if (document.getElementById('message').textContent === text) showMessage('');
-  }, 650);
-}
-
-function showMessage(text) { document.getElementById('message').textContent = text; }
-
-function startMatch(withDialog = false) {
-  isPaused = false;
-  document.getElementById('pauseOverlay')?.classList.remove('show');
-  round = 1;
-  matchWinner = null;
-  matchReason = '';
-  clearProjectiles();
-  stats.hits = 0; stats.maxCombo = 0;
-  Audio3.duck(false);
-  Audio3.stopMusic();
-  if (withDialog && currentMode !== 'online') {
-    for (const f of [player, enemy]) { f.x = f.startX; f.model.position.set(f.x, 0, 0); f.hp = f.maxHp; f.dead = false; playAnim(f, 'idle', 0); }
-    updateHealth();
-    document.getElementById('round').textContent = 'ROUND 1';
-    document.getElementById('timer').textContent = '99';
-    showMessage('');
-    startDialog();
-  } else startRoundIntro();
+    done?.();
+    setTimeout(() => c.classList.remove('show'), 320);
+  }, 380);
 }
 
 function startRoundIntro() {
-  timer = 99;
-  clearProjectiles();
-  for (const f of [player, enemy]) {
-    f.hp = f.maxHp;
-    f.dead = false;
-    f.attack = null; f.attackTime = 0; f.cooldown = 0; f.stun = 0;
-    f.blocking = false; f.crouching = false; f.dodging = 0; f.invincible = 0;
-    f.vx = 0; f.vy = 0; f.vz = 0;
-    f.airborne = false; f.getUp = false; f.dirX = 0; f.hitAnim = 'hit'; f.juggle = 0; f.splatted = false; f.rageUsed = false;
-    f.x = f.startX;
-    f.model.position.set(f.startX, 0, 0);
-    f.model.rotation.set(0, 0, 0);
-    playAnim(f, 'excited', 0.12);
-  }
-  combo = 0; comboScaling = 1.0; comboChainWindow = 0; hitstop = 0; cine = 0;
-  fx.clear();
-  updateHealth();
-  document.getElementById('combo').textContent = '';
-  bigComboEl?.classList.remove('show');
-  document.getElementById('round').textContent = 'ROUND ' + round;
-  document.getElementById('timer').textContent = '99';
-  if (Arcade.active()) { timer = 60; document.getElementById('timer').textContent = '60'; }
   gameState = 'intro';
-  introTime = 3.4;
-  document.body.classList.add('round-monochrome');
-  setTimeout(() => document.body.classList.remove('round-monochrome'), 1000);
-  posed = false;
-  matchWinner = null;
-  if (round === 1) wins = [0, 0];
-  if (player) player.drive = 6;
-  if (enemy) enemy.drive = 6;
-  showMessage(round === 3 ? 'FINAL ROUND' : 'ROUND ' + round);
-  Audio3.sfx('bell');
-  Audio3.say('round' + round);
+  timer = 99;
+  timerAccum = 0;
+  if (player) {
+    player.hp = player.maxHp;
+    player.x = -2.2;
+    player.vx = 0;
+    player.vy = 0;
+    player.stun = 0;
+    player.attack = null;
+    player.koPlayed = false;
+  }
+  if (enemy) {
+    enemy.hp = enemy.maxHp;
+    enemy.x = 2.2;
+    enemy.vx = 0;
+    enemy.vy = 0;
+    enemy.stun = 0;
+    enemy.attack = null;
+    enemy.koPlayed = false;
+  }
+  updateHealth();
+  showMessage(`ROUND ${round}`);
+  Audio3.voice('ann', `round_${round}`, 'Ayo!');
+  setTimeout(() => {
+    if (gameState !== 'intro') return;
+    showMessage('FIGHT!');
+    gameState = 'fight';
+    setTimeout(() => {
+      if (gameState === 'fight') showMessage('');
+    }, 800);
+  }, 1100);
+}
+
+function startMatch() {
+  clearProjectiles();
+  fx.clear();
+  round = 1;
+  document.getElementById('overlay').style.display = 'none';
+  startRoundIntro();
 }
 
 function finishByKO(winner, loser) {
-  if (gameState !== 'fight') return;
-  gameState = 'ko_end';
-  endTime = 1.9;
-  loser.dead = true;
-  matchWinner = winner;
-  wins[winner === player ? 0 : 1]++;
-  matchReason = `K.O. di ronde ${round}`;
+  if (gameState === 'ko' || gameState === 'victory' || gameState === 'gameover') return;
+  gameState = 'ko';
   showMessage('K.O.!');
   Audio3.sfx('ko');
-  Audio3.say('ko');
-  setTimeout(() => { if (gameState === 'ko_end') Audio3.voice(loser.key + '_lose'); }, 800);
-  cameraShake = 0.42;
-  globalSlow = 2.4;
-}
+  lines.show(900);
 
-function getHpRatio(f) {
-  return f.maxHp > 0 ? f.hp / f.maxHp : 0;
-}
-
-function finishByTime() {
-  if (gameState !== 'fight') return;
-  Audio3.sfx('bell');
-  const r1 = getHpRatio(player);
-  const r2 = getHpRatio(enemy);
-  const isDraw = Math.abs(r1 - r2) < 0.001;
-
-  if (!isDraw) {
-    gameState = 'decision_end';
-    endTime = 1.8;
-    matchWinner = r1 > r2 ? player : enemy;
-    matchReason = `Menang tipis di sisa darah, ronde ${round}`;
-    showMessage('WAKTU HABIS');
-    return;
-  }
-
-  if (round < 3) {
-    const nextR = round + 1;
-    if (currentMode === 'online' && onlineConn?.open) {
-      onlineConn.send({ type: 'round_next', round: nextR });
+  setTimeout(() => {
+    const playerWon = winner === player;
+    if (Arcade.active()) {
+      Arcade.onResult(playerWon, () => {
+        if (playerWon) startFight();
+        else backToMenu();
+      });
+      return;
     }
-    gameState = 'transition';
-    showMessage('SERI! SATU LAGI');
-    playCurtainTransition(`ROUND ${nextR}`, () => { round = nextR; startRoundIntro(); });
-  } else {
-    gameState = 'decision_end';
-    endTime = 1.8;
-    if (player.hp >= enemy.hp) {
-      matchWinner = player;
-      matchReason = `Tiga ronde seri, diputus dari darah: ${Math.ceil(player.hp)} lawan ${Math.ceil(enemy.hp)}`;
+
+    if (playerWon) {
+      gameState = 'victory';
+      const reward = Progress.onWin(currentMode, settings.difficulty);
+      updateCoins();
+      showMessage(`KAMU MENANG! +${reward} KOIN`);
+      Audio3.voice('ann', 'victory', 'Mantap, kamu menang!');
     } else {
-      matchWinner = enemy;
-      matchReason = `Tiga ronde seri, diputus dari darah: ${Math.ceil(enemy.hp)} lawan ${Math.ceil(player.hp)}`;
+      gameState = 'gameover';
+      showMessage('KALAH');
+      Audio3.voice('ann', 'defeat', 'Yah, coba lagi ya!');
     }
-    showMessage('WAKTU HABIS');
-  }
+
+    const ov = document.getElementById('overlay');
+    const title = document.getElementById('overlayTitle');
+    if (ov && title) {
+      title.textContent = playerWon ? 'MENANG!' : 'KALAH';
+      ov.style.display = 'flex';
+    }
+  }, 1400);
 }
 
-function showResultScreen() {
-  gameState = 'finished';
-  Audio3.stopMusic();
-  const isWin = matchWinner === player;
-  document.getElementById('overlay').style.display = 'flex';
-  document.getElementById('result').textContent = isWin ? 'KAMU MENANG!' : (matchWinner ? matchWinner.name + ' MENANG' : 'SELESAI');
-  const WIN_SUB = {
-    ch06: 'Latihan lagi sana!', medea: 'Sudah kuduga.', maw: 'Masih lapar.', maria: 'Lain kali lebih cepat.', ganfaul: 'Berdiri kalau berani.', ch24: 'Sudah kubilang, aku lebih cepat.',
-    kachujin: 'Pelajaran selesai.', nightshade: 'Mimpi indah.', vampire: 'Terima kasih atas jamuannya.'
-  };
-  const voiceLang = localStorage.getItem('rift_voice_lang') || 'id';
-  const victory = CHARACTERS[matchWinner?.key]?.[voiceLang]?.victory;
-  document.getElementById('score').textContent =
-    matchReason + (matchWinner ? `. ${ROSTER[matchWinner.key].name}: “${victory || WIN_SUB[matchWinner.key]}”` : '');
-  if (Arcade.active()) {
-    // Layar Arcade mengambil alih panel hasil biasa
-    setTimeout(() => {
-      if (!Arcade.active() || gameState !== 'finished') return;
-      document.getElementById('overlay').style.display = 'none';
-      Arcade.result(isWin, { highHp: player.hp >= player.maxHp * 0.75, straight: wins[1] === 0, superFinish: player.attack === 'super' || player.attack === 'special' });
-    }, 2000);
-  }
-  updateCoins();
-  document.getElementById('statHits').textContent = stats.hits;
-  document.getElementById('statCombo').textContent = stats.maxCombo;
-  document.getElementById('statHp').textContent = Math.ceil(player.hp);
-  Audio3.stopMusic();
-  Audio3.sfx(isWin ? 'win' : 'lose');
-  Audio3.say(isWin ? 'youwin' : 'youlose');
-  const champ = matchWinner;
-  if (champ) setTimeout(() => {
-    if (gameState !== 'finished') return;
-    if (victory) Audio3.speakText(victory, { lang: voiceLang === 'id' ? 'id-ID' : 'en-US', ...VOICE_STYLE[champ.key], voiceKey: champ.key });
-    else Audio3.voice(champ.key + '_win');
-  }, 1500);
-}
-const stats = { hits: 0, maxCombo: 0 };
+document.getElementById('rematchBtn')?.addEventListener('click', () => {
+  if (currentMode === 'online' && onlineConn?.open) onlineConn.send({ type: 'rematch' });
+  startMatch();
+});
+document.getElementById('menuBtn')?.addEventListener('click', () => {
+  if (currentMode === 'online' && onlineConn?.open) onlineConn.send({ type: 'leave' });
+  backToMenu();
+});
 
-const clock = new THREE.Clock();
-
-function update(dt) {
-  if (!player || !enemy) return;
-  if (gameState === 'dialog' && talk) {
-    talk.t -= dt;
-    const pad = getPads()[0];
-    if (pad && justPressed(pad, 0)) endDialog();
-    else if (talk.t <= 0) nextLine();
-  }
-  if (gameState === 'intro') {
-    introTime -= dt;
-    if (introTime < 0.75 && introTime > 0 && document.getElementById('message').textContent !== 'FIGHT!') {
-      showMessage('FIGHT!');
-      Audio3.say('fight');
-    }
-    if (introTime <= 0) { gameState = 'fight'; showMessage(''); }
-  }
-  if (gameState === 'fight') {
-    timer -= dt;
-    document.getElementById('timer').textContent = String(Math.max(0, Math.ceil(timer)));
-    if (timer <= 0 && (currentMode !== 'online' || isHost || !onlineConn?.open)) finishByTime();
-    if (comboChainWindow > 0) {
-      comboChainWindow -= dt;
-      if (comboChainWindow <= 0) comboScaling = 1.0;
-    }
-
-    const enemyPrevX = enemy.x;
-    const { x } = getMoveAxis();
-    if (player.stun <= 0 && !player.dead && player.dodging <= 0) {
-      const spdMult = player.blocking ? 0.35 : (player.crouching ? 0.25 : 1.0);
-      player.x += x * player.speed * spdMult * dt;
-    }
-    player.walk = THREE.MathUtils.lerp(player.walk, Math.abs(x), dt * 9);
-
-    if (currentMode === 'online' && onlineConn) sendOnlineState();
-    else if (currentMode === 'local2p') updateGamepadP2(dt);
-    else updateAI(dt);
-
-    const dx = player.x - enemy.x;
-    const dist = Math.abs(dx);
-    if (currentMode !== 'online') {
-      const moved = Math.abs(enemy.x - enemyPrevX) > 0.005;
-      enemy.walk = THREE.MathUtils.lerp(enemy.walk, moved ? 1 : 0, Math.min(1, dt * 12));
-    }
-    if (dist < 0.85 && dist > 0.001) {
-      const pushDir = Math.sign(dx);
-      player.x += pushDir * 0.6 * dt;
-      enemy.x -= pushDir * 0.6 * dt;
-    }
-
-    updateProjectiles3D(dt);
-  }
-
-  const maxR = Math.min(ARENAS[selectedArenaKey]?.arenaRadius || 6.5, 6.2);
-  for (const f of [player, enemy]) {
-    f.cooldown = Math.max(0, f.cooldown - dt);
-    f.stun = Math.max(0, f.stun - dt);
-    f.dodging = Math.max(0, f.dodging - dt);
-    f.invincible = Math.max(0, f.invincible - dt);
-
-    f.x += f.vx * dt;
-    f.model.position.y += f.vy * dt;
-    if (f.model.position.y > 0) f.vy -= 16 * dt;
-    else { f.model.position.y = 0; f.vy = 0; }
-
-    if (f.airborne) {
-      if (f.model.position.y <= 0 && f.vy <= 0) {
-        f.airborne = false;
-        f.stun = 0.6;
-        f.invincible = 0.8;
-        f.getUp = true;
-        fx.slam(f.model.position);
-      } else f.stun = Math.max(f.stun, 0.2);
-    } else if (f.stun <= 0) f.splatted = false;
-
-    f.vx *= Math.max(0, 1 - dt * 6);
-    f.x = Math.max(-maxR, Math.min(maxR, f.x));
-    f.model.position.x = f.x;
-    f.model.position.z = 0;
-
-    animateFighter(f, dt);
-    f.shadow.position.x = f.x;
-    f.shadow.scale.setScalar(Math.max(0.5, 1 - f.model.position.y * 0.25));
-  }
-
-  for (const f of [player, enemy]) {
-    const target = f === player ? enemy : player;
-    f.facing = target.x >= f.x ? 1 : -1;
-    f.model.rotation.y = f.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
-  }
-
-  if (gameState === 'ko_end' || gameState === 'decision_end') {
-    endTime -= dt;
-    if (endTime <= 0) {
-      if (gameState === 'decision_end') wins[matchWinner === player ? 0 : 1]++;
-      if (Math.max(...wins) >= 2 || round >= 3) showResultScreen();
-      else {
-        gameState = 'transition';
-        const next = round + 1;
-        playCurtainTransition(`ROUND ${next}`, () => { round = next; startRoundIntro(); });
-      }
-    }
-  }
-
-  if (comboTime > 0) {
-    comboTime -= dt;
-    if (comboTime <= 0) { combo = 0; document.getElementById('combo').textContent = ''; }
-  }
-  updateBigCombo(dt);
-  updateHealth();
-}
-
-// ========================================
-// KAMERA 2.5D SIDE-SCROLLING & SHAKE
-// ========================================
-const camState = { pos: new THREE.Vector3(0, 1.55, 6.2), target: new THREE.Vector3(0, 1.0, 0) };
-
-function updateCamera(dt) {
-  if (!player || !enemy) return;
-  const A = ARENAS[selectedArenaKey] || {};
-  const midX = (player.x + enemy.x) / 2;
-  const dist = Math.abs(player.x - enemy.x);
-
-  const camHeight = A.camY ?? 1.55;
-  let camDistance = (A.camDist ?? 5.6) + Math.min(2.2, dist * 0.14);
-  let camX = midX;
-  // Sorot dekat: pembuka (P1 lalu lawan) dan pemenang
-  let close = null;
-  if (gameState === 'intro' && introTime > 1.0) close = introTime > 2.2 ? player : enemy;
-  else if (matchWinner && (gameState === 'finished' || gameState === 'ko_end' || gameState === 'decision_end')) {
-    // Selama slow motion sorot yang tumbang, sesudahnya pemenang berpose
-    const slow = gameState === 'ko_end' && globalSlow > 0;
-    close = slow ? (matchWinner === player ? enemy : player) : matchWinner;
-    if (!slow && !posed) { posed = true; playAnim(matchWinner, 'victory', 0.22); }
-  }
-  if (gameState === 'intro') {
-    const k = Math.max(0, introTime - 0.5);
-    camDistance += k * 1.6;
-    camX += k * 2.2;
-  } else if (gameState === 'dialog' && talk?.speaker) {
-    camDistance -= 1.6;
-    camX = talk.speaker.x;
-  } else if (gameState === 'ko_end') {
-    camDistance -= 1.3;
-  }
-  if (close) { camX = close.x + close.facing * 0.9; camDistance = 2.7; }
-  const targetPos = new THREE.Vector3(camX, close ? 1.35 : camHeight, camDistance);
-  const lookAt = new THREE.Vector3(close ? close.x : midX, close ? 1.2 : 1.0, 0);
-
-  camState.pos.lerp(targetPos, Math.min(1, dt * 6.0));
-  camState.target.lerp(lookAt, Math.min(1, dt * 7.0));
-  camera.position.copy(camState.pos);
-  camera.lookAt(camState.target);
-
-  if (cameraShake > 0 && settings.fx) {
-    camera.position.x += (Math.random() - 0.5) * cameraShake;
-    camera.position.y += (Math.random() - 0.5) * cameraShake;
-  }
-  cameraShake = Math.max(0, cameraShake - dt * 1.1);
-}
-
-function animate() {
-  requestAnimationFrame(animate);
-  if (isPaused) { renderer.render(scene, camera); return; }
-  let dt = Math.min(clock.getDelta(), 0.04);
-  if (cine > 0 && cineFighter) {
-    cine -= dt;
-    cineFighter.mixer.update(dt * 0.6);
-    fx.update(dt * 0.6);
-    const k = Math.max(0, cine / 0.8);
-    camera.position.set(cineFighter.x + cineFighter.facing * (1.2 + k), 1.35, 2.6 + k);
-    camera.lookAt(cineFighter.x, 1.25, 0);
-    updateAtmosphere(dt * 0.2);
-    renderer.render(scene, camera);
-    return;
-  }
-  if (hitstop > 0) {
-    hitstop -= dt;
-    fx.update(dt);
-    updateAtmosphere(dt);
-    updateCamera(dt);
-    renderer.render(scene, camera);
-    return;
-  }
-  if (globalSlow > 0) { globalSlow -= dt; dt *= 0.35; }
-  fx.update(dt);
-  if (hitStop > 0) { hitStop -= dt; renderer.render(scene, camera); return; }
-  updateDrive(dt);
-  updateAtmosphere(dt);
-  update(dt);
-  updateCamera(dt);
-  renderer.render(scene, camera);
-}
-
-// ========================================
-// START FIGHT, BGM & BOOT
-// ========================================
 async function startFight() {
-  enterFullscreenLandscape();
-  const loadText = document.getElementById('loadText');
+  setState('loading');
+  showMessage('MENYIAPKAN ARENA...');
+  await loadAllAnimations();
+
+  let enemyKey = HEROES[Math.floor(Math.random() * HEROES.length)];
+  if (enemyKey === selectedKey && HEROES.length > 1) {
+    enemyKey = HEROES[(HEROES.indexOf(enemyKey) + 1) % HEROES.length];
+  }
+  let enemyDisplayName = ROSTER[enemyKey]?.name || 'LAWAN';
+
+  if (Arcade.active()) {
+    const stg = Arcade.currentStage();
+    if (stg) {
+      selectedArenaKey = stg.arena;
+      enemyKey = stg.enemy;
+      enemyDisplayName = ROSTER[enemyKey]?.name || 'BOSS';
+    }
+  } else if (currentMode === 'online' && remoteFighterOverride) {
+    enemyKey = remoteFighterOverride.key;
+    enemyDisplayName = remoteFighterOverride.name;
+  }
+
+  await buildArena(selectedArenaKey);
+
   if (player) removeFighter(player);
   if (enemy) removeFighter(enemy);
-  clearProjectiles();
-  setState('loading');
+
+  const [p1Src, p2Src] = await Promise.all([loadFBX(ROSTER[selectedKey].file), loadFBX(ROSTER[enemyKey].file)]);
+  player = new Fighter(selectedKey, true, p1Src, -2.2, 1);
+  enemy = new Fighter(enemyKey, false, p2Src, 2.2, -1);
+
+  document.getElementById('p1Name').textContent = playerName;
+  document.getElementById('p2Name').textContent = enemyDisplayName;
+  updateHealth();
 
   if (currentMode === 'online' && !isRemoteStart && onlineConn?.open) {
     onlineConn.send({
       type: 'start_match',
-      heroKey: selectedKey,
       arenaKey: selectedArenaKey,
+      heroKey: selectedKey,
       playerName
     });
   }
   isRemoteStart = false;
 
-  // Lawan acak dari semua hero, termasuk yang belum kamu buka
-  const otherKeys = HEROES.filter(k => k !== selectedKey && Progress.isOpen(k)); // Latihan: hero terbuka saja
-  const eKey = currentMode === 'online' && remoteFighterOverride?.key
-    ? remoteFighterOverride.key
-    : currentMode === 'local2p' ? p2Key
-    : Arcade.active() ? Arcade.foe()
-    : otherKeys[Math.floor(Math.random() * otherKeys.length)];
-  const eDisplayName = currentMode === 'online' && remoteFighterOverride?.name
-    ? remoteFighterOverride.name
-    : ROSTER[eKey].name;
-  remoteFighterOverride = null;
+  setState('fight');
+  Audio3.music(selectedArenaKey);
 
-  const pData = ROSTER[selectedKey], eData = ROSTER[eKey];
-  showVersus(pData, eData, eDisplayName);
-  const vsStart = performance.now();
-
-  try {
-    loadText.textContent = `Manggil ${pData.name}...`;
-    const pFbx = await loadFBX(pData.file);
-    loadText.textContent = `Manggil ${eData.name}...`;
-    const eFbx = await loadFBX(eData.file);
-
-    if (!animsLoaded) {
-      const entries = Object.entries(ANIM_FILES);
-      let done = 0;
-      await Promise.all(entries.map(async ([key, path]) => {
-        try {
-          const fbx = await loadFBX(path);
-          if (fbx.animations?.[0]) {
-            const clip = fbx.animations[0];
-            clip.name = key;
-            if (IN_PLACE.has(key)) lockRootMotion(clip);
-            animClips[key] = clip;
-          }
-        } catch (err) { console.warn('Animasi gagal dimuat:', path); }
-        loadText.textContent = `Latihan jurus ${++done}/${entries.length}...`;
-      }));
-      animsLoaded = true;
-    }
-
-    loadText.textContent = `Nyiapin ${ARENAS[selectedArenaKey].name}...`;
-    await buildArenaVisuals();
-
-    const pDisplay = playerName ? playerName.toUpperCase() : pData.name;
-    const side = currentMode === 'online' && !isHost ? 2.0 : -2.0;
-    player = makeFighter(pFbx, side, pData, pDisplay);
-    enemy = makeFighter(eFbx, -side, eData, eDisplayName);
-
-    document.getElementById('pname').textContent = pDisplay;
-    document.getElementById('ename').textContent =
-      eDisplayName + (currentMode === 'online' ? ' (P2)' : currentMode === 'local2p' ? ' (P2 STIK)' : ' (CPU)');
-
-    setupMixer(player);
-    setupMixer(enemy);
-
-    player.key = selectedKey;
-    enemy.key = eKey;
-    Audio3.preload([player.key, enemy.key].flatMap(k => ['special', 'rage', 'shout', 'win', 'lose'].map(l => `${k}_${l}`)));
-    await new Promise(r => setTimeout(r, Math.max(0, 4500 - (performance.now() - vsStart))));
-    setState('fight');
-    startMatch(true);
-    if (!loopStarted) { loopStarted = true; animate(); }
-  } catch (err) {
-    console.error(err);
-    loadText.textContent = 'Modelnya gagal dimuat. Buka lewat local server ya.';
-  }
-}
-
-document.getElementById('startFightBtn').onclick = startFight;
-document.getElementById('restart').onclick = () => {
-  document.getElementById('overlay').style.display = 'none';
-  if (currentMode === 'online' && onlineConn?.open) onlineConn.send({ type: 'rematch' });
-  startMatch();
-};
-document.getElementById('changeChar').onclick = () => {
-  if (currentMode === 'online' && onlineConn?.open) onlineConn.send({ type: 'leave' });
-  backToMenu();
-};
-
-// Musik baru bisa bunyi setelah sentuhan pertama (aturan browser)
-Audio3.music('lobby');
-addEventListener('pointerdown', () => Audio3.unlock());
-addEventListener('keydown', () => Audio3.unlock());
-document.addEventListener('click', e => { if (e.target.closest('button')) Audio3.sfx('ui'); });
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { Audio3.stopMusic(true); togglePause(true); }
-  else Audio3.unlock();
-});
-
-addEventListener('resize', () => {
-  const cap = Math.min(devicePixelRatio, getPixelRatioCap());
-  lobbyCamera.aspect = innerWidth / innerHeight;
-  lobbyCamera.updateProjectionMatrix();
-  lobbyRenderer.setSize(innerWidth, innerHeight);
-  lobbyRenderer.setPixelRatio(cap);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(cap);
-});
-
-(async function boot() {
-  setState('lobby');
-  applyLobbyTheme(LOBBY_THEME_KEYS[lobbyThemeIndex]);
-  try {
-    const fbx = await loadFBX('assets/animations/idle.fbx');
-    if (fbx.animations?.[0]) {
-      const clip = fbx.animations[0];
-      clip.name = 'idle';
-      animClips.idle = clip;
-    }
-  } catch (e) {}
-  showHero3D(selectedKey);
-  animateLobby();
-  animatePreviews();
-})();
-// ======== FULLSCREEN, SIAP BERSAMA (ONLINE) & PILIH 2 STIK ========
-if (isCoarseTouch) document.body.classList.add('touch');
-const tapStart = document.getElementById('tapStart');
-tapStart.addEventListener('click', () => { if (!tapStart.classList.contains('ready')) return; document.body.classList.add('started'); tapStart.remove(); });
-addEventListener('click', () => enterFullscreenLandscape(), true);
-addEventListener('keydown', e => { if (e.code !== 'Escape' && tapStart.isConnected) tapStart.click(); });
-
-var peerReady = { fighter: null, arena: null };
-var myReady = { fighter: false, arena: false };
-var p2Key = HEROES[1], p2Ok = false, p1Ok = false, cur1 = 0, cur2 = 1;
-const nextBtn = document.getElementById('toArenaStep');
-const fightBtn = document.getElementById('startFightBtn');
-const goArena = nextBtn.onclick;
-const backFighter = document.getElementById('backToFighter').onclick;
-const currentStep = () => stepArena.style.display === 'none' ? 'fighter' : 'arena';
-function waitText(t) { document.querySelectorAll('.wait-msg').forEach(e => e.textContent = t); }
-
-function setReady(step, on) {
-  myReady[step] = on;
-  onlineConn?.send({ type: 'ready', step, on, heroKey: selectedKey, playerName });
-  document.body.classList.toggle('locked', on);
-  checkReady();
-}
-function checkReady() {
-  if (currentMode !== 'online') return;
-  const s = currentStep();
-  waitText(myReady[s] ? (peerReady[s] ? '' : 'Nunggu lawan...') : (peerReady[s] ? 'Lawan udah siap nih' : ''));
-  if (!myReady[s] || !peerReady[s]) return;
-  if (s === 'fighter') {
-    document.body.classList.remove('locked'); waitText(''); goArena();
-    if (!isHost) waitText('Arena host yang pilih. Pencet kalau udah siap.');
-  } else if (isHost) {
-    const p = peerReady.fighter;
-    remoteFighterOverride = { key: ROSTER[p.heroKey] ? p.heroKey : 'ch24', name: (p.playerName || 'PLAYER 2').toUpperCase() };
-    resetReady(); startFight();
-  } else resetReady();
-}
-function resetReady() {
-  Object.assign(peerReady, { fighter: null, arena: null });
-  Object.assign(myReady, { fighter: false, arena: false });
-  document.body.classList.remove('locked'); waitText('');
-}
-nextBtn.onclick = () => {
-  if (currentMode === 'online') return setReady('fighter', true);
-  if (currentMode === 'local2p' && !(p1Ok && p2Ok)) return waitText('Dua-duanya pilih dulu, tekan A');
-  goArena();
-};
-fightBtn.onclick = () => currentMode === 'online' ? setReady('arena', true) : startFight();
-document.getElementById('backToLobby').addEventListener('click', () => { if (currentMode === 'online') setReady('fighter', false); });
-document.getElementById('backToFighter').onclick = () => {
-  if (currentMode === 'online') { setReady('fighter', false); setReady('arena', false); }
-  p1Ok = p2Ok = false; backFighter(); mark();
-};
-
-const cards = id => [...document.querySelectorAll(`#${id} .pcard`)];
-function mark() {
-  if (currentMode !== 'local2p') return;
-  cards('fighterList').forEach((c, i) => {
-    c.classList.toggle('p1', i === cur1); c.classList.toggle('p2', i === cur2);
-  });
-  waitText(`P1 ${p1Ok ? 'oke' : 'lagi milih (A)'}     P2 ${p2Ok ? 'oke' : 'lagi milih (A)'}${p1Ok && p2Ok ? '     P1 tekan A buat lanjut' : ''}`);
-}
-const openBase = openPrematch;
-openPrematch = function () {
-  openBase(); p1Ok = p2Ok = false;
-  if (currentMode !== 'local2p') { waitText(''); return; }
-  const keysR = HEROES;
-  cur1 = Math.max(0, keysR.indexOf(selectedKey)); cur2 = (cur1 + 1) % keysR.length;
-  p2Key = keysR[cur2]; mark();
-};
-
-const axisHeld = {};
-function move(pad) {
-  const x = Math.round(pad.axes[0] || 0) || (pad.buttons[15]?.pressed ? 1 : pad.buttons[14]?.pressed ? -1 : 0);
-  const y = Math.round(pad.axes[1] || 0) || (pad.buttons[13]?.pressed ? 1 : pad.buttons[12]?.pressed ? -1 : 0);
-  const v = x || y * 3, old = axisHeld[pad.index];
-  axisHeld[pad.index] = v;
-  return v !== old ? v : 0;
-}
-function padMenu() {
-  requestAnimationFrame(padMenu);
-  if (currentMode !== 'local2p' || !document.body.classList.contains('state-prematch')) return;
-  const [a, b] = getPads();
-  if (!a || !b) return;
-  if (currentStep() === 'fighter') {
-    const list = cards('fighterList'), keysR = HEROES, n = list.length;
-    [a, b].forEach((pad, p) => {
-      const d = move(pad), ok = p ? p2Ok : p1Ok;
-      if (d && !ok) {
-        if (p) { cur2 = (cur2 + d + n * 3) % n; p2Key = keysR[cur2]; showFighterPreview(p2Key); }
-        else { cur1 = (cur1 + d + n * 3) % n; list[cur1].click(); }
-        mark();
-      }
-      if (justPressed(pad, 0)) {
-        if (!ok) { p ? p2Ok = true : p1Ok = true; Audio3.sfx('ready'); mark(); }
-        else if (!p && p2Ok) { goArena(); waitText('P1 pilih arena. A mulai, B balik.'); }
-      }
-      if (justPressed(pad, 1)) { p ? p2Ok = false : p1Ok = false; mark(); }
-    });
+  if (Arcade.active() && round === 1) {
+    gameState = 'dialog';
+    const line = Arcade.introLine?.() || `${enemyDisplayName} siap menghadang!`;
+    showDialog(enemyDisplayName, line, () => startMatch());
   } else {
-    const list = cards('arenaList'), d = move(a);
-    if (d) list[(STAGE_KEYS.indexOf(selectedArenaKey) + d + list.length * 3) % list.length].click();
-    if (justPressed(a, 0)) startFight();
-    if (justPressed(a, 1)) document.getElementById('backToFighter').click();
+    startMatch();
   }
-}
-padMenu();
-
-// ======== LAYAR LOADING ========
-function showVersus(p, e, eName) {
-  document.querySelector('#vsLeft b').textContent = p.name;
-  document.querySelector('#vsRight b').textContent = eName;
-  const key = d => Object.keys(ROSTER).find(k => ROSTER[k] === d);
-  fightKeys = [key(p), key(e)];
-  startVsScene([key(p), key(e)]).catch(err => console.warn('Adegan VS gagal', err));
-  const A = ARENAS[selectedArenaKey];
-  document.getElementById('vsArena').textContent = A.name;
-  const tips = ['Mundur buat nangkis', 'Bar biru penuh? Pencet SUPER', 'Darah sekarat masih bisa ngelawan, coba SUPER', 'Hindari dulu, baru balas'];
-  document.getElementById('vsTip').textContent = tips[Math.floor(Math.random() * tips.length)];
-}
-
-// Loading awal: tunggu gambar siap, tampil minimal 5 detik
-(async function bootScreen() {
-  const art = new Image();
-  art.src = 'assets/splash.jpg';
-  await Promise.all([art.decode().catch(() => {}), new Promise(r => setTimeout(r, 5000))]);
-  tapStart.classList.add('ready');
-})();
-
-// ======== ADEGAN VS 3D + EFEK ========
-var VS_STYLE = {
-  ch06: ['hook', 0.45, 0xffb52e], ch24: ['uppercut', 0.5, 0x2fa8ff], kachujin: ['kick', 0.42, 0xff3347],
-  nightshade: ['cross', 0.45, 0xa64dff], vampire: ['special', 0.3, 0x3dff6e]
-};
-var vsRenderer;
-async function startVsScene(keys) {
-  const canvas = document.getElementById('vsCanvas');
-  vsRenderer ??= new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  vsRenderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-  vsRenderer.clear();
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-  const sun = new THREE.DirectionalLight(0xffffff, 2);
-  sun.position.set(1, 3, 4);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x222244, 1.6), sun);
-  const actors = await Promise.all(keys.map(async (k, i) => {
-    const [anim, at, color] = VS_STYLE[k] || VS_STYLE.ch24, side = i ? 1 : -1;
-    const model = SkeletonUtils.clone(await loadFBX(ROSTER[k].file));
-    normalizeModelHeight(model, 1.85);
-    const root = new THREE.Group();
-    root.add(model); root.position.x = side * 1.05; root.rotation.y = -side * 0.6; scene.add(root);
-    const clip = (await loadFBX(ANIM_FILES[anim]).catch(() => null))?.animations?.[0];
-    const mixer = new THREE.AnimationMixer(model);
-    if (clip) mixer.clipAction(clip).play();
-    let hips;
-    model.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) hips ??= o; });
-    const back = makeBackdrop(2.6);
-    back.color(FIGHTER_COLOR[k] || FIGHTER_COLOR.ch24);
-    back.group.position.set(side * 1.05, 1.15, -0.9);
-    scene.add(back.group);
-    const rig = makeCharFx(FIGHTER_COLOR[k] || FIGHTER_COLOR.ch24, findLimbs(model));
-    scene.add(rig.group);
-    return { side, mixer, hips, home: hips?.position.clone(), rig, root, time: (clip?.duration || 1) * at };
-  }));
-  const v = new THREE.Vector3(), start = performance.now();
-  (function draw() {
-    if (!document.body.classList.contains('state-loading')) return;
-    requestAnimationFrame(draw);
-    const t = (performance.now() - start) / 1000, w = canvas.clientWidth, h = canvas.clientHeight;
-    vsRenderer.setSize(w, h, false);
-    cam.aspect = w / h; cam.position.set(0, 1.2, Math.max(4.3, 6 / cam.aspect)); cam.lookAt(0, 1.02, 0); cam.updateProjectionMatrix();
-    for (const a of actors) {
-      a.mixer.setTime(a.time + Math.sin(t * 2) * 0.04);
-      if (a.hips) { a.hips.position.x = a.home.x; a.hips.position.z = a.home.z; }
-      scene.updateMatrixWorld();
-      a.rig.update(t);
-    }
-    vsRenderer.render(scene, cam);
-  })();
-}
-
-// ======== EFEK KARAKTER ========
-var fightKeys = [];
-
-var liveFx = [];
-(function fightFx(now = 0) {
-  requestAnimationFrame(fightFx);
-  const on = document.body.classList.contains('state-fight');
-  [player, enemy].forEach((f, i) => {
-    let live = liveFx[i];
-    if (live && (live.model !== f?.model || !on)) { scene.remove(live.rig.group); live = liveFx[i] = null; }
-    if (!on || !f?.model) return;
-    if (!live) {
-      live = liveFx[i] = { model: f.model, rig: makeCharFx(FIGHTER_COLOR[fightKeys[i]] || FIGHTER_COLOR.ch24, findLimbs(f.model)) };
-      scene.add(live.rig.group);
-    }
-    live.rig.group.visible = !f.dead;
-    if (!isPaused) live.rig.update(now / 1000, { attack: f.attack });
-  });
-})();
-
-// Menu depan: asap tipis dan bara yang naik pelan
-(function lobbyFx() {
-  const c = document.getElementById('fxLobby'), g = c.getContext('2d');
-  (function frame(now = 0) {
-    requestAnimationFrame(frame);
-    if (!document.body.classList.contains('state-lobby')) return;
-    if (c.width !== c.clientWidth || c.height !== c.clientHeight) { c.width = c.clientWidth; c.height = c.clientHeight; }
-    const W = c.width, H = c.height, t = now / 1000, smoke = fxTex('smoke_07').image;
-    g.clearRect(0, 0, W, H);
-    if (smoke?.width) {
-      g.globalAlpha = 0.1;
-      for (let i = 0; i < 5; i++) g.drawImage(smoke, ((i * 0.27 + t * 0.012) % 1.4 - 0.35) * W, H * 0.62, W * 0.4, H * 0.5);
-    }
-    g.fillStyle = '#ffa23c';
-    for (let i = 0; i < 18; i++) {
-      const life = (t * (0.05 + (i % 3) * 0.02) + i * 0.173) % 1;
-      const x = ((i * 0.618) % 1) * W + Math.sin(t + i) * 18, y = H * (1.02 - life), r = 1.5 + (i % 4);
-      g.globalAlpha = (1 - life) * 0.8;
-      g.beginPath();
-      g.moveTo(x, y - r * 1.8); g.lineTo(x + r, y); g.lineTo(x - r * 0.3, y + r); g.lineTo(x - r, y - r * 0.4);
-      g.fill();
-    }
-    g.globalAlpha = 1;
-  })();
-})();
-
-// ======== PUKULAN ALA SF6: cipratan cat, debu, COUNTER HIT ========
-function sf6Hit(attacker, target, blocked, counter, power) {
-  if (!settings.fx) return;
-  const at = target.model.position, dir = attacker.facing || 1;
-  const puff = (tex, color, y, size, vx, vy, add) => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTex(tex), color, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
-    s.position.set(at.x, at.y + y, at.z + 0.4);
-    s.material.rotation = Math.random() * 6.3;
-    scene.add(s);
-    const start = performance.now();
-    (function step() {
-      const k = (performance.now() - start) / 420;
-      if (k >= 1) { scene.remove(s); s.material.dispose(); return; }
-      requestAnimationFrame(step);
-      s.position.set(at.x + vx * k, at.y + y + vy * k, at.z + 0.4);
-      s.scale.setScalar(size * (0.5 + k));
-      s.material.opacity = 1 - k * k;
-    })();
-  };
-  if (blocked) { puff('circle_02', 0x6fd8ff, 1.2, 0.8, 0, 0, true); return; }
-  const heavy = power > 35 || counter;
-  const colors = attacker === player ? [0xff2f7d, 0xffb000] : [0x2f8bff, 0x35ffd0];
-  for (let i = 0; i < (heavy ? 6 : 3); i++) puff('smoke_07', colors[i % 2], 1.25, heavy ? 0.8 : 0.5, dir * Math.random() * 1.3, (Math.random() - 0.4) * 0.9, true);
-  puff('flare_01', 0xffffff, 1.25, heavy ? 1.5 : 0.9, 0, 0, true);
-  puff('smoke_04', 0xc9b89a, 0.12, heavy ? 1.1 : 0.7, dir * 0.5, 0.15, false);
-  if (counter) {
-    document.getElementById('sfCounter')?.remove();
-    const label = document.createElement('div');
-    label.id = 'sfCounter';
-    label.textContent = 'COUNTER HIT';
-    label.style[attacker === player ? 'left' : 'right'] = '3%';
-    document.body.appendChild(label);
-    setTimeout(() => label.remove(), 950);
-  }
-}
-
-function showArcadePrologue(done) {
-  const lang = localStorage.getItem('rift_voice_lang') || 'id';
-  let index = 0, stopped = false;
-  const overlay = document.createElement('div');
-  overlay.id = 'arcadePrologue';
-  overlay.innerHTML = `<div class="prologue-panel"><div class="prologue-kicker">RIFT STRIKERS · ARCADE</div><h1>THE TOWER</h1><p id="prologueLine"></p><div class="prologue-progress"><i id="prologueProgress"></i></div><div class="prologue-actions"><button id="prologueLang">${lang === 'id' ? 'BAHASA: INDONESIA' : 'LANGUAGE: ENGLISH'}</button><button id="prologueSkip">SKIP</button></div></div>`;
-  document.body.appendChild(overlay);
-  const lineEl = overlay.querySelector('#prologueLine');
-  const progress = overlay.querySelector('#prologueProgress');
-  let activeLang = lang;
-  const finish = () => { if (stopped) return; stopped = true; Audio3.stopSpeech(); overlay.remove(); done?.(); };
-  const speak = () => {
-    if (stopped) return;
-    const lines = PROLOGUE[activeLang];
-    lineEl.textContent = lines[index];
-    progress.style.width = `${((index + 1) / lines.length) * 100}%`;
-    Audio3.speakText(lines[index], { lang: activeLang === 'id' ? 'id-ID' : 'en-US', pitch: 0.78, rate: 0.9 }).then(() => {
-      if (stopped) return;
-      if (index < 2) { index++; speak(); } else finish();
-    });
-  };
-  overlay.querySelector('#prologueSkip').onclick = finish;
-  overlay.querySelector('#prologueLang').onclick = () => {
-    activeLang = activeLang === 'id' ? 'en' : 'id';
-    localStorage.setItem('rift_voice_lang', activeLang);
-    index = 0;
-    overlay.querySelector('#prologueLang').textContent = activeLang === 'id' ? 'BAHASA: INDONESIA' : 'LANGUAGE: ENGLISH';
-    Audio3.stopSpeech(); speak();
-  };
-  speak();
 }
 
 Arcade.init({
-  thumb: (k, img) => renderThumb('fighter', k, ROSTER[k], img),
-  hero: () => selectedKey,
-  name: k => (ROSTER[k] || ARENAS[k]).name,
-  arena: k => ARENAS[k].name,
-  coins: () => updateCoins(),
-  menu: () => backToMenu(),
-  prologue: done => showArcadePrologue(done),
-  fight: arena => { currentMode = 'ai'; selectedArenaKey = arena; startFight(); }
+  roster: ROSTER,
+  arenas: ARENAS,
+  getHero: () => selectedKey,
+  getStage: () => selectedArenaKey,
+  onStartStage: ({ hero, arena, stageIndex }) => {
+    selectedKey = hero;
+    selectedArenaKey = arena;
+    localStorage.setItem('rift_hero', hero);
+    localStorage.setItem('rift_arena', arena);
+    currentMode = 'ai';
+    round = 1;
+    startFight();
+  },
+  onExitArcade: () => {
+    backToMenu();
+  },
+  onShowEnding: (endingKey, onDone) => {
+    const imgMap = {
+      ch06: 'assets/arcade/ending_ch06.jpg',
+      maw: 'assets/arcade/ending_maw.jpg'
+    };
+    showDialog('TAMAT', 'Perjalanan Arcade selesai! Koin bonus sudah masuk.', () => {
+      Progress.addCoins(150);
+      updateCoins();
+      onDone?.();
+    });
+    const dText = document.getElementById('dialogText');
+    if (dText && imgMap[endingKey]) {
+      dText.innerHTML = `<img src="${imgMap[endingKey]}" alt="Ending" style="max-width:220px;border-radius:8px;display:block;margin-bottom:8px;">Perjalanan Arcade selesai!`;
+    }
+  }
 });
-document.getElementById('btnArcade').onclick = () => {
+
+document.getElementById('btnArcade')?.addEventListener('click', () => {
   enterFullscreenLandscape();
-  Arcade.cancel();
-  currentMode = 'ai';
-  Arcade.start('normal');
-  openPrematch();
-  setLevel('normal');
-};
-function setLevel(level) {
-  Arcade.setDiff(level);
-  document.querySelectorAll('#arcadeLevels button').forEach(b => b.classList.toggle('on', b.dataset.level === level));
+  closeAllPanels();
+  Arcade.start();
+});
+
+// ========================================
+// LOOP UTAMA (FIGHT & LOBBY)
+// ========================================
+const fightClock = new THREE.Clock();
+let onlineSyncAccum = 0;
+
+function updateCamera(dt) {
+  const A = ARENAS[selectedArenaKey] || ARENAS.oldStage;
+  if (!player || !enemy) {
+    camera.position.set(0, A.camY || 1.55, A.camDist || 5.7);
+    camera.lookAt(0, 1.15, 0);
+    return;
+  }
+  const midX = (player.x + enemy.x) * 0.5;
+  const dist = Math.abs(player.x - enemy.x);
+  const targetZ = Math.max(A.camDist || 5.7, Math.min(8.8, (A.camDist || 5.7) + (dist - 3.5) * 0.45));
+  let sx = 0, sy = 0;
+  if (cameraShake > 0) {
+    cameraShake = Math.max(0, cameraShake - dt);
+    sx = (Math.random() - 0.5) * cameraShake;
+    sy = (Math.random() - 0.5) * cameraShake;
+  }
+  camera.position.lerp(new THREE.Vector3(midX + sx, (A.camY || 1.55) + sy, targetZ), Math.min(1, dt * 7));
+  camera.lookAt(midX, 1.15, 0);
 }
-document.getElementById('arcadeLevels').onclick = e => { if (e.target.dataset.level) setLevel(e.target.dataset.level); };
-for (const id of ['playMatchBtn', 'btnOnline', 'btnLocal2P', 'backToLobby', 'changeChar', 'pauseMenuBtn']) {
-  document.getElementById(id)?.addEventListener('click', () => { Arcade.cancel(); });
+
+function animateFight() {
+  requestAnimationFrame(animateFight);
+  const dt = Math.min(fightClock.getDelta(), 0.05);
+  if (!document.body.classList.contains('state-fight')) return;
+
+  if (!isPaused) {
+    if (gameState === 'fight') {
+      timerAccum += dt;
+      if (timerAccum >= 1) {
+        timerAccum -= 1;
+        timer = Math.max(0, timer - 1);
+        const tEl = document.getElementById('timer');
+        if (tEl) tEl.textContent = String(timer).padStart(2, '0');
+        if (timer <= 0) {
+          if (player && enemy) {
+            if (player.hp >= enemy.hp) finishByKO(player, enemy);
+            else finishByKO(enemy, player);
+          }
+        }
+      }
+      updatePlayerInput(player, dt);
+      if (currentMode === 'ai') updateAI(enemy, player, dt);
+    }
+
+    if (player) player.update(dt, enemy);
+    if (enemy) enemy.update(dt, player);
+    updateProjectiles(dt, player, enemy);
+    fx.update(dt);
+
+    if (currentMode === 'online') {
+      onlineSyncAccum += dt;
+      if (onlineSyncAccum >= 0.06) {
+        onlineSyncAccum = 0;
+        sendOnlineState();
+      }
+    }
+  }
+
+  updateCamera(dt);
+  renderer.render(scene, camera);
 }
-updateCoins();
+
+// ========================================
+// BOOT SCREEN (TUNGGU UNDUH PAKET GAME DI AWAL)
+// ========================================
+const tapStart = document.getElementById('tapStart');
+tapStart?.addEventListener('click', async () => {
+  if (!tapStart.classList.contains('ready')) return;
+  tapStart.classList.add('hide');
+  enterFullscreenLandscape();
+  setState('lobby');
+  Audio3.music('lobby');
+  if (localStorage.getItem('rift_intro_seen') !== '1' && Array.isArray(PROLOGUE) && PROLOGUE.length) {
+    localStorage.setItem('rift_intro_seen', '1');
+    let idx = 0;
+    const step = () => {
+      if (idx >= PROLOGUE.length) { hideDialog(); return; }
+      const item = PROLOGUE[idx++];
+      const who = item.speaker || 'NARATOR';
+      const line = item.text || '';
+      if (item.voice) Audio3.voice('char', item.voice, line, VOICE_STYLE?.[who]);
+      showDialog(who, line, step);
+    };
+    step();
+  }
+});
+
+(async function initApp() {
+  updateCoins();
+  setState('loading');
+  await applyLobbyTheme(selectedArenaKey);
+  await loadAllAnimations();
+  await showHero3D(selectedKey);
+  animateLobby();
+  animatePreviews();
+  animateFight();
+
+  const art = new Image();
+  art.src = 'assets/splash.jpg';
+  await Promise.all([
+    art.decode().catch(() => {}),
+    waitForGamePackage()
+  ]);
+  if (tapStart) tapStart.classList.add('ready');
+})();
