@@ -3,9 +3,9 @@ import * as Progress from './progress.js';
 
 const STAGES = [
   { arena: 'ruins', img: 'arcade_stage1_ruins', level: 0, score: 10000, coins: 50, bonus: 20, pool: ['ch06', 'ch24'] },
-  { arena: 'cave', img: 'arcade_stage2_cave', level: 0, score: 12000, coins: 60, bonus: 20, pool: ['knight'] },
+  { arena: 'cave', img: 'arcade_stage2_cave', level: 0, score: 12000, coins: 60, bonus: 20, pool: ['knight', 'warrok'] },
   { game: true, arena: 'beach', img: 'arcade_stage3_beach', score: 15000 },
-  { arena: 'scifiStage', img: 'arena_scifiStage', level: 1, score: 18000, coins: 80, bonus: 30, pool: ['nightshade'] },
+  { arena: 'scifiStage', img: 'arena_scifiStage', level: 1, score: 18000, coins: 80, bonus: 30, pool: ['nightshade', 'mutant'] },
   { arena: 'darkTemple', img: 'arcade_stage5_darktemple', level: 1, score: 20000, coins: 90, bonus: 30, pool: ['vampire'] },
   { arena: 'lava', img: 'arena_lava', level: 2, score: 35000, coins: 150, bonus: 50, pool: ['maw'] }
 ];

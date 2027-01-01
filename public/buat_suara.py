@@ -21,6 +21,8 @@ CAST = {
     "medea":      ("fr-FR-VivienneMultilingualNeural", -12,  +4),   # anggun
     "ganfaul":    ("de-DE-FlorianMultilingualNeural",  -22, -22),   # tua
     "knight":     ("en-AU-WilliamMultilingualNeural",  -18, -28),   # berat, tegas
+    "warrok":     ("en-US-AndrewMultilingualNeural",   -12, -34),   # buas, berat
+    "mutant":     ("en-US-BrianMultilingualNeural",     +4, -30),   # liar
     "vampire":    ("fr-FR-RemyMultilingualNeural",     -14, -12),   # bangsawan
     "maw":        ("en-US-BrianMultilingualNeural",    -20, -42),   # raja iblis
 }

@@ -91,6 +91,8 @@ function getPixelRatioCap() {
 const ROSTER = {
   ch25: { name: 'STRIKER 25', file: 'assets/characters/Ch25_nonPBR.fbx', hp: 490, speed: 3.6, bg: '#10202a', note: 'Kokoh di jarak dekat.' },
   eve: { name: 'EVE', file: 'assets/characters/Eve_By_J_Gonzales.fbx', hp: 440, speed: 4.2, bg: '#1a1030', note: 'Cepat dan tajam.' },
+  warrok: { name: 'WARROK', arcadeOnly: true, file: 'assets/characters/Warrok_W_Kurniawan.fbx', hp: 560, speed: 3.0, bg: '#1c1208', note: 'Besar dan berat.' },
+  mutant: { name: 'MUTANT', arcadeOnly: true, file: 'assets/characters/Mutant.fbx', hp: 540, speed: 3.5, bg: '#0e1a10', note: 'Buas.' },
   knight: { name: 'KNIGHT', arcadeOnly: true, file: 'assets/characters/Knight_D_Pelegrini.fbx', hp: 520, speed: 3.2, bg: '#1a1a22', note: 'Ksatria baja.' },
   ch24:       { name: 'STRIKER 24', file: 'assets/characters/ch24_nonpbr.fbx',          hp: 460, speed: 3.8, bg: '#0d1629', note: 'Serba pas. Enak buat yang baru main.' },
   kachujin:   { name: 'KACHUJIN',   file: 'assets/characters/kachujingrosales.fbx',     hp: 420, speed: 4.4, bg: '#240b14', note: 'Paling gesit, tapi gampang tumbang.' },

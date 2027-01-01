@@ -62,6 +62,8 @@ export function collectGamePackageUrls() {
     './assets/characters/Ch25_nonPBR.fbx',
     './assets/characters/Eve_By_J_Gonzales.fbx',
     './assets/characters/Knight_D_Pelegrini.fbx',
+    './assets/characters/Warrok_W_Kurniawan.fbx',
+    './assets/characters/Mutant.fbx',
     './assets/characters/ch24_nonpbr.fbx',
     './assets/characters/kachujingrosales.fbx',
     './assets/characters/Ch06_nonPBR.fbx',
