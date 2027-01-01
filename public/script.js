@@ -433,6 +433,26 @@ async function applyArenaSkyAndEnv(targetScene, arenaConfig, reqCheck = null) {
   }
 }
 
+// Animasi dibuat untuk tinggi pinggul Kachujin. Model lain satuannya bisa beda
+// (ch06 sekitar 8,5x), jadi gerakan pinggulnya diskalakan supaya kaki tetap di lantai.
+const REF_HIPS_Y = 114.05;
+const fittedClips = new Map();
+function fitClip(model, clip) {
+  let restY;
+  model.traverse(o => { restY ??= o.userData.restY; });
+  const ratio = restY / REF_HIPS_Y;
+  if (!Number.isFinite(ratio) || ratio <= 0 || Math.abs(ratio - 1) < 0.01) return clip;
+  const key = clip.uuid + ratio.toFixed(3);
+  if (!fittedClips.has(key)) {
+    const copy = clip.clone();
+    for (const t of copy.tracks) {
+      if (/Hips\.position$/.test(t.name)) for (let i = 0; i < t.values.length; i++) t.values[i] *= ratio;
+    }
+    fittedClips.set(key, copy);
+  }
+  return fittedClips.get(key);
+}
+
 async function loadFBX(path) {
   if (fbxCache[path]) return fbxCache[path];
   const fbx = await fbxLoader.loadAsync(path);
@@ -440,6 +460,8 @@ async function loadFBX(path) {
   const bersih = n => n.replace(/^mixamorig\d+/, 'mixamorig');
   fbx.traverse(o => { o.name = bersih(o.name); });
   fbx.animations?.forEach(clip => clip.tracks.forEach(t => { t.name = bersih(t.name); }));
+  // Catat tinggi pinggul asli tiap model, sebelum digerakkan animasi
+  fbx.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) o.userData.restY ??= o.position.y; });
   fbxCache[path] = fbx;
   return fbx;
 }
@@ -674,7 +696,7 @@ async function showHero3D(key) {
     lobbyFootShadow.visible = true;
     if (animClips.idle) {
       lobbyMixer = new THREE.AnimationMixer(fbx);
-      lobbyMixer.clipAction(animClips.idle).play();
+      lobbyMixer.clipAction(fitClip(fbx, animClips.idle)).play();
     }
   } catch (e) {}
 }
@@ -741,7 +763,7 @@ async function showFighterPreview(key) {
     fighterPreviewMesh = fbx;
     if (animClips.idle) {
       fighterPreviewMixer = new THREE.AnimationMixer(fbx);
-      fighterPreviewMixer.clipAction(animClips.idle).play();
+      fighterPreviewMixer.clipAction(fitClip(fbx, animClips.idle)).play();
     }
   } catch (e) {}
 }
@@ -1616,7 +1638,7 @@ function setupMixer(f) {
   f.currentAction = null;
   f.currentAnimName = '';
   for (const [name, clip] of Object.entries(animClips)) {
-    const action = f.mixer.clipAction(clip);
+    const action = f.mixer.clipAction(fitClip(f.model, clip));
     if (ONE_SHOT_ANIMS.has(name)) {
       action.setLoop(THREE.LoopOnce);
       action.clampWhenFinished = (name === 'ko' || name === 'flyingBack');
@@ -3060,7 +3082,7 @@ async function startVsScene(keys) {
     root.add(model); root.position.x = side * 1.05; root.rotation.y = -side * 0.6; scene.add(root);
     const clip = (await loadFBX(ANIM_FILES[anim]).catch(() => null))?.animations?.[0];
     const mixer = new THREE.AnimationMixer(model);
-    if (clip) mixer.clipAction(clip).play();
+    if (clip) mixer.clipAction(fitClip(model, clip)).play();
     let hips;
     model.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) hips ??= o; });
     const back = makeBackdrop(2.6);
