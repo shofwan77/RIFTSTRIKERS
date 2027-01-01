@@ -2732,7 +2732,7 @@ function updateCamera(dt) {
   const dist = Math.abs(player.x - enemy.x);
 
   const camHeight = A.camY ?? 1.55;
-  let camDistance = (A.camDist ?? 5.6) + Math.min(2.2, dist * 0.14);
+  let camDistance = Math.max((A.camDist ?? 5.6) + Math.min(2.2, dist * 0.14), (dist / 2 + 0.8) / (0.344 * camera.aspect));
   let camX = midX;
   // Sorot dekat: pembuka (P1 lalu lawan) dan pemenang
   let close = null;

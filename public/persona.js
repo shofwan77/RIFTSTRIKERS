@@ -13,7 +13,7 @@ function cutout(el, text) {
 }
 const nav = document.createElement('nav');
 nav.id = 'p5Menu';
-for (const [id, label] of [['playMatchBtn', 'Latihan'], ['btnArcade', 'Arcade'], ['btnOnline', 'Online'], ['btnShop', 'Toko'], ['btnLocal2P', 'Pakai Stik'], ['btnSettings', 'Setelan'], ['btnDonate', 'Dukung Shofwan']]) {
+for (const [id, label] of [['playMatchBtn', 'Latihan'], ['btnArcade', 'Arcade'], ['btnOnline', 'Online'], ['btnShop', 'Toko'], ['btnLocal2P', 'Pakai Stik'], ['btnSettings', 'Setelan'], ['btnDonate', 'Dukung Wawan']]) {
   const b = $(id);
   if (!b) continue;
   b.className = 'p5-item';
