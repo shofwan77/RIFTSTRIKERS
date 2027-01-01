@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RIFT STRIKERS 3D · Download</title>
+<title>RIFT STRIKERS 3D · Mainkan</title>
 <meta name="description" content="Game tarung 3D: lawan AI, taklukkan menara Arcade, atau duel online sama teman.">
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#0d1117">
@@ -24,10 +24,12 @@ header { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: c
   background: linear-gradient(#0000 20%, #0d0712cc 65%, #0d0712), url(assets/splash.jpg) center top / cover, #1a0b26; }
 h1 { font: 400 clamp(44px, 11vw, 104px)/1 Anton, sans-serif; letter-spacing: 2px; text-shadow: 4px 4px 0 #c4003f; transform: rotate(-3deg); }
 header p { max-width: 520px; text-shadow: 0 2px 6px #000; }
-#install { display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 14px 46px; border: 1px solid #ffffff55; border-radius: 999px; font: 700 clamp(18px, 4.5vw, 22px) 'Chakra Petch', sans-serif; letter-spacing: 3px; color: #fff; background: linear-gradient(135deg, #ff3d5f, #b3003c 60%, #6a1bb3); box-shadow: 0 0 28px #ff2f6d99, inset 0 1px 0 #ffffff55; transition: transform .15s, box-shadow .15s; }
-#install:hover, #install:focus-visible { transform: translateY(-3px); box-shadow: 0 0 44px #ff2f6dcc, inset 0 1px 0 #ffffff55; }
-#install:active { transform: translateY(1px); }
-#install svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.main-btn { cursor: pointer; padding: 14px 64px; border: 1px solid #ffffff55; border-radius: 999px; font: 700 clamp(22px, 5.5vw, 28px) 'Chakra Petch', sans-serif; letter-spacing: 4px; color: #fff; background: linear-gradient(135deg, #ff3d5f, #b3003c 60%, #6a1bb3); box-shadow: 0 0 28px #ff2f6d99, inset 0 1px 0 #ffffff55; transition: transform .15s; }
+.main-btn:hover, .main-btn:focus-visible { transform: translateY(-3px); }
+.apk-link { background: none; border: 0; cursor: pointer; color: #9d8fa6; font: 500 12px 'Chakra Petch', sans-serif; text-decoration: underline; }
+.apk-guide { max-width: 420px; padding: 12px 18px; background: #000c; border: 1px solid #ffffff33; border-radius: 10px; text-align: left; font-size: 13px; }
+.apk-guide ol { padding-left: 18px; margin: 6px 0; }
+.apk-guide a { display: inline-block; margin-top: 8px; color: #ffd21f; }
 #help { display: none; max-width: 420px; padding: 12px 18px; background: #000c; border: 2px solid #ffd21f; text-align: left; white-space: pre-line; }
 main { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; max-width: 1000px; margin: auto; padding: 24px 18px 40px; }
 figure { border: 2px solid #e60012; background: #170b20; }
@@ -47,12 +49,24 @@ footer { text-align: center; padding: 0 18px 28px; font-size: 13px; color: #c9b8
 <header>
   <h1>RIFT STRIKERS</h1>
   <p>Game tarung 3D satu lawan satu. Taklukkan menara Arcade sampai Raja Iblis, buka hero baru, atau duel online sama temanmu.</p>
-  <button id="install"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>DOWNLOAD</button>
-  <div id="dlChoices" class="dl-choices" aria-label="Download choices">
-    <a id="dlMobile" class="dl-option" href="https://github.com/shofwan77/RIFTSTRIKERS/releases/download/v1.0.0/rift-strikers.apk" download="rift-strikers.apk" rel="noopener noreferrer">APK<small>for Android</small></a>
-    <button id="dlDesktop" type="button" class="dl-option">PWA<small>for Laptop / Mac / Android</small></button>
+  <button id="play" class="main-btn" aria-expanded="false">MAINKAN</button>
+  <div id="choices" class="dl-choices">
+    <button id="install" type="button" class="dl-option">Tambahkan ke layar utama<small>Terpasang seperti aplikasi</small></button>
+    <a class="dl-option" href="./play.html">Lanjut main di browser<small>Langsung main tanpa pasang</small></a>
   </div>
   <div id="help" role="status"></div>
+  <button id="apkToggle" type="button" class="apk-link" aria-expanded="false">File APK Android</button>
+  <div id="apkGuide" class="apk-guide" hidden>
+    <strong>Sebelum unduh APK</strong>
+    <ol>
+      <li>APK ini di luar Play Store, jadi Android bakal kasih peringatan keamanan.</li>
+      <li>Buka file hasil unduhan. Kalau diminta, izinkan browser kamu memasang aplikasi.</li>
+      <li>Kalau muncul Google Play Protect, pilih "Detail selengkapnya" lalu "Tetap instal". Kalau disuruh pindai aplikasi, boleh dipindai dulu.</li>
+      <li>Setelah terpasang, izin pasang dari browser tadi boleh dimatikan lagi.</li>
+    </ol>
+    <p>Unduh hanya dari halaman ini, dan jangan matikan Play Protect.</p>
+    <a href="https://github.com/shofwan77/RIFTSTRIKERS/releases/download/v1.0.0/rift-strikers.apk" download="rift-strikers.apk" rel="noopener noreferrer">Saya mengerti, unduh APK</a>
+  </div>
 </header>
 <main>
   <figure><img src="assets/arcade/arcade_stage1_ruins.jpg" alt="Arena reruntuhan kuil" loading="lazy"><figcaption>Menara Arcade, enam stage sampai bos terakhir.</figcaption></figure>
@@ -61,31 +75,38 @@ footer { text-align: center; padding: 0 18px 28px; font-size: 13px; color: #c9b8
 </main>
 <footer>Dibikin sama Shofwan · Butuh internet buat main</footer>
 <script>
-const button = document.getElementById('install');
-const dlChoices = document.getElementById('dlChoices');
-const dlDesktop = document.getElementById('dlDesktop');
+const install = document.getElementById('install');
 const help = document.getElementById('help');
 let prompt = null;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 const say = text => { help.textContent = text; help.style.display = 'block'; };
 
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; });
-addEventListener('appinstalled', () => say('Installed! Open Rift Strikers from your home screen or app list.'));
+addEventListener('appinstalled', () => say('Sudah terpasang! Buka lewat ikon Rift Strikers di layar utama atau daftar aplikasimu.'));
 
 function guide() {
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  if (/Instagram|FBAN|FBAV|Line\/|TikTok|; wv\)/.test(ua)) return 'You are inside an in-app browser.\nOpen this link in Chrome (Android) or Safari (iPhone).';
-  if (ios) return 'iPhone / iPad:\n1. Tap Share (square with arrow up)\n2. Select "Add to Home Screen"\n3. Tap "Add"';
-  if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Edg/.test(ua)) return 'Mac (Safari):\nOpen the File menu, then select "Add to Dock".';
-  return 'Open the browser menu (three dots), then select "Install app" or "Add to home screen".\nIf unavailable, try Chrome or Edge, or the app may already be installed.';
+  if (/Instagram|FBAN|FBAV|Line\/|TikTok|; wv\)/.test(ua)) return 'Kamu lagi di browser dalam aplikasi.\nBuka link ini di Chrome (Android) atau Safari (iPhone).';
+  if (ios) return 'iPhone / iPad:\n1. Pencet tombol Bagikan (kotak dengan panah ke atas)\n2. Pilih "Tambah ke Layar Utama"\n3. Pencet "Tambah"';
+  if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Edg/.test(ua)) return 'Mac (Safari):\nBuka menu File, lalu pilih "Add to Dock".';
+  return 'Buka menu browser (titik tiga), lalu pilih "Pasang aplikasi" atau "Tambahkan ke layar utama".\nKalau nggak ada, coba Chrome atau Edge. Mungkin juga game-nya sudah terpasang.';
 }
 
-button.onclick = () => {
-  dlChoices.classList.toggle('show');
+// Buka-tutup pilihan "Mainkan" dan panduan APK
+function toggle(btn, show) {
+  btn.setAttribute('aria-expanded', show);
+  return show;
+}
+const play = document.getElementById('play'), choices = document.getElementById('choices');
+const apkToggle = document.getElementById('apkToggle'), apkGuide = document.getElementById('apkGuide');
+play.onclick = () => choices.classList.toggle('show', toggle(play, !choices.classList.contains('show')));
+apkToggle.onclick = () => {
+  apkGuide.hidden = !toggle(apkToggle, apkGuide.hidden);
+  if (!apkGuide.hidden) apkGuide.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 };
 
-dlDesktop.onclick = async () => {
+install.onclick = async () => {
   if (!prompt) return say(guide());
   prompt.prompt();
   await prompt.userChoice;
