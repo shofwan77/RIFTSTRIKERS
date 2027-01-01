@@ -100,30 +100,3 @@ dlDesktop.onclick = async () => {
 </script>
 </body>
 </html>
-```[cite: 15, 16]
-
-### Langkah Deploy Ulang & Pengujian
-
-<Steps>
-  <Step subtitle="public/index.html" title="Simpan kode index.html yang sudah diperbarui">
-    Tempel kode di atas ke `public/index.html` di repositori `RIFTSTRIKERS` lalu simpan file (`Ctrl + S`)[cite: 12, 16].
-    *Verification:* buka baris `id="dlMobile"` dan pastikan `href` menunjuk ke `[https://github.com/shofwan77/RIFTSTRIKERS/releases/download/v1.0.0/rift-strikers.apk](https://github.com/shofwan77/RIFTSTRIKERS/releases/download/v1.0.0/rift-strikers.apk)`[cite: 15, 16].
-  </Step>
-  <Step subtitle="Terminal proyek web" title="Deploy ulang ke Cloudflare Workers">
-    Di folder proyek web `RIFTSTRIKERS` (yang memiliki `wrangler.jsonc` dan folder `public`), jalankan[cite: 12]:
-    ```bash
-    npx wrangler deploy
-    ```
-    *Verification:* perintah selesai tanpa error dan situs `[https://riftstrikers.shofwanmasyaai1234.workers.dev/](https://riftstrikers.shofwanmasyaai1234.workers.dev/)` menampilkan halaman terbaru.
-  </Step>
-  <Step subtitle="Browser & HP Android" title="Uji unduhan APK dan instalasi">
-    Buka halaman game, klik **DOWNLOAD** → **Download for Mobile**, unduh `rift-strikers.apk`, lalu pasang di HP Android[cite: 15, 16].
-    *Verification:* file `rift-strikers.apk` terunduh, terpasang di HP, dan membuka game dalam orientasi *landscape*.
-  </Step>
-</Steps>
-
-<ElicitationsGroup message="Jika ada kendala setelah deploy atau pengujian:">
-  <Elicitation label="Error wrangler deploy" query="Muncul error saat menjalankan npx wrangler deploy untuk mengupdate halaman web."/>
-  <Elicitation label="Gagal instal APK di HP" query="File rift-strikers.apk gagal diinstal atau muncul peringatan saat dibuka di HP Android."/>
-  <Elicitation label="Cek PWA di laptop" query="Bagaimana cara mengecek tombol Download for Laptop / Mac (PWA) agar berjalan lancar di browser?"/>
-</ElicitationsGroup>
