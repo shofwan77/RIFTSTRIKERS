@@ -1,4 +1,9 @@
-const CACHE_NAME = 'rift-strikers-pkg-v3';
+const CACHE_NAME = 'rift-strikers-pkg-v8';
+// Aset besar (karakter, arena, animasi) disimpan terpisah supaya tidak terhapus saat update kode.
+// Naikkan angkanya HANYA kalau isi file aset diganti tapi namanya tetap sama.
+const ASSET_CACHE = 'rift-strikers-assets-v1';
+const isAsset = (url) => /\/(assets|env)\//.test(new URL(url, self.location.href).pathname);
+const cacheFor = (url) => caches.open(isAsset(url) ? ASSET_CACHE : CACHE_NAME);
 
 // Buang tanda "redirected" (Cloudflare mengalihkan /play.html ke /play),
 // karena browser menolak respons seperti itu untuk membuka halaman.
@@ -48,7 +53,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== ASSET_CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -58,10 +63,10 @@ self.addEventListener('message', (event) => {
   if (event.data?.type === 'PREFETCH_URLS' && Array.isArray(event.data.urls)) {
     const urls = event.data.urls;
     event.waitUntil((async () => {
-      const cache = await caches.open(CACHE_NAME);
       let done = 0;
       for (const url of urls) {
         try {
+          const cache = await cacheFor(url);
           const cached = await cache.match(url);
           if (!cached) {
             const res = await fetch(url);
@@ -94,9 +99,9 @@ self.addEventListener('fetch', (event) => {
     caches.match(req).then((cached) => {
       if (cached) return bersihkan(cached);
       return fetch(req).then((res) => {
-        if (res.ok && (url.pathname.includes('/assets/') || url.pathname.endsWith('.hdr'))) {
+        if (res.ok && isAsset(req.url)) {
           const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          caches.open(ASSET_CACHE).then((c) => c.put(req, copy)).catch(() => {});
         }
         return res;
       });

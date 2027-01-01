@@ -1,4 +1,5 @@
-const PKG_DONE_KEY = 'rift_pkg_downloaded_v1';
+// Harus sama dengan ASSET_CACHE di sw.js
+const ASSET_CACHE = 'rift-strikers-assets-v1';
 
 export function collectGamePackageUrls() {
   const urls = new Set([
@@ -88,81 +89,106 @@ export function collectGamePackageUrls() {
   return [...urls];
 }
 
-export async function waitForGamePackage(onProgress) {
+// File wajib sebelum bisa main: 2 hero gratis, 2 arena gratis, semua animasi
+const WAJIB = [
+  './assets/splash.jpg',
+  './assets/characters/Ch06_nonPBR.fbx',
+  './assets/characters/ch24_nonpbr.fbx',
+  './assets/arenas/old_fighting_stage.glb',
+  './assets/arenas/nfs_no_limits_garage.glb',
+  './assets/textures/pexels-ian-panelo-7501533.jpg',
+  './assets/textures/Concrete034_1K-JPG_Color.jpg',
+  './env/arena_klasik.hdr',
+  ...collectGamePackageUrls().filter((u) => u.includes('/animations/'))
+];
+
+let lengkap = false;
+
+// Unduh 3 file sekaligus. Mengembalikan jumlah file yang gagal.
+async function unduh(urls, onProgress) {
+  const cache = await caches.open(ASSET_CACHE);
+  const antrean = [...urls];
+  let beres = 0, gagal = 0;
+  onProgress(0, urls.length);
+  const pekerja = async () => {
+    while (antrean.length) {
+      const url = antrean.shift();
+      try {
+        if (!(await cache.match(url))) {
+          const res = await fetch(url);
+          if (res.ok) await cache.put(url, res);
+          else if (res.status !== 404) throw new Error(res.status); // 404: file memang tidak ada
+        }
+        onProgress(++beres, urls.length);
+      } catch (e) {
+        gagal++;
+      }
+    }
+  };
+  await Promise.all([pekerja(), pekerja(), pekerja()]);
+  return gagal;
+}
+
+const persen = (a, b) => (b ? Math.floor((a / b) * 100) : 100);
+
+// Dipanggil di awal: menahan layar loading sampai file wajib siap
+export async function waitForGamePackage() {
+  if (!('caches' in window)) { lengkap = true; return; }
+  // Tunggu service worker siap, maksimal 5 detik
+  await Promise.race([navigator.serviceWorker?.ready, new Promise((r) => setTimeout(r, 5000))]);
   const tapStart = document.getElementById('tapStart');
   const waitEl = tapStart?.querySelector('.wait');
   const barEl = tapStart?.querySelector('.boot-bar');
-
-  const noteEl = tapStart?.querySelector('.first-note');
-
-  if (localStorage.getItem(PKG_DONE_KEY) === '1') {
-    noteEl?.remove();
+  await unduh(WAJIB, (a, b) => {
     if (barEl) {
       barEl.style.animation = 'none';
-      barEl.style.backgroundSize = '100% 100%';
+      barEl.style.backgroundSize = `${persen(a, b)}% 100%`;
     }
-    if (waitEl) waitEl.textContent = 'Game package ready';
-    return;
-  }
-
-  const urls = collectGamePackageUrls();
-  let done = 0;
-
-  const updateUI = (current, total) => {
-    const pct = total ? Math.round((current / total) * 100) : 100;
-    if (barEl) {
-      barEl.style.animation = 'none';
-      barEl.style.backgroundSize = `${pct}% 100%`;
-    }
-    if (waitEl) {
-      waitEl.textContent = `Mengunduh file game... ${pct}% (${current}/${total})`;
-    }
-    onProgress?.(current, total, pct);
-  };
-
-  updateUI(0, urls.length);
-
-  if ('serviceWorker' in navigator) {
-    const reg = await navigator.serviceWorker.ready.catch(() => null);
-    if (reg?.active) {
-      const complete = await new Promise((resolve) => {
-        let timer;
-        // Menyerah hanya kalau 2 menit tidak ada kemajuan sama sekali
-        const restartTimer = () => {
-          clearTimeout(timer);
-          timer = setTimeout(() => {
-            navigator.serviceWorker.removeEventListener('message', onMsg);
-            resolve(false);
-          }, 120000);
-        };
-        const onMsg = (event) => {
-          const d = event.data;
-          if (!d) return;
-          if (d.type === 'PREFETCH_PROGRESS') {
-            restartTimer();
-            updateUI(d.done, d.total);
-          } else if (d.type === 'PREFETCH_DONE') {
-            navigator.serviceWorker.removeEventListener('message', onMsg);
-            clearTimeout(timer);
-            updateUI(d.total, d.total);
-            resolve(true);
-          }
-        };
-        navigator.serviceWorker.addEventListener('message', onMsg);
-        reg.active.postMessage({ type: 'PREFETCH_URLS', urls });
-        restartTimer();
-      });
-      if (complete) localStorage.setItem(PKG_DONE_KEY, '1');
-      return;
-    }
-  }
-
-  for (const url of urls) {
-    try {
-      await fetch(url);
-    } catch (e) {}
-    done++;
-    updateUI(done, urls.length);
-  }
-  localStorage.setItem(PKG_DONE_KEY, '1');
+    if (waitEl) waitEl.textContent = `Mengunduh file wajib... ${persen(a, b)}% (${a}/${b})`;
+  }).catch(() => {});
+  tapStart?.querySelector('.first-note')?.remove();
+  if (waitEl) waitEl.textContent = 'Menyiapkan game...';
 }
+
+// Sisa file diunduh di belakang. Arcade dikunci sampai semuanya lengkap.
+export async function downloadRest() {
+  if (!('caches' in window)) { lengkap = true; return; }
+  const badge = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'dlBadge' }));
+  badge.setAttribute('role', 'status');
+  badge.innerHTML = '<span></span><div><i></i></div><small>Arcade terbuka setelah unduhan selesai</small>';
+  const teks = badge.querySelector('span'), bar = badge.querySelector('i');
+  document.getElementById('btnArcade')?.classList.add('locked');
+
+  for (;;) {
+    const gagal = await unduh(collectGamePackageUrls(), (a, b) => {
+      teks.textContent = `Mengunduh data game ${persen(a, b)}% (${a}/${b})`;
+      bar.style.width = `${persen(a, b)}%`;
+    }).catch(() => 1);
+    if (!gagal) break;
+    teks.textContent = 'Unduhan tersendat, dicoba lagi sebentar...';
+    await new Promise((r) => setTimeout(r, 10000));
+  }
+  lengkap = true;
+  badge.remove();
+  document.getElementById('btnArcade')?.classList.remove('locked');
+}
+
+let waktuPesan;
+function tampilkanPesan(isi) {
+  const el = document.getElementById('dlToast') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'dlToast' }));
+  el.setAttribute('role', 'alert');
+  el.textContent = isi;
+  el.hidden = false;
+  clearTimeout(waktuPesan);
+  waktuPesan = setTimeout(() => { el.hidden = true; }, 2800);
+}
+
+// Cegat klik Arcade (termasuk dari stik) selama unduhan belum lengkap
+window.addEventListener('click', (e) => {
+  if (lengkap || !e.target.closest?.('#btnArcade')) return;
+  e.stopImmediatePropagation();
+  e.preventDefault();
+  const badge = document.getElementById('dlBadge');
+  badge?.animate([{ scale: 1 }, { scale: 1.15 }, { scale: 1 }], { duration: 400 });
+  tampilkanPesan('Arcade belum bisa dimainkan. Tunggu sampai semua data game selesai diunduh, ya!');
+}, true);

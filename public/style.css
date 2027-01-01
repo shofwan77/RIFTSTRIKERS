@@ -783,3 +783,40 @@ body.round-monochrome #message{filter:grayscale(1)}
 #tapStart .first-note{max-width:min(460px,88vw);margin:4px 0;padding:6px 14px;background:#000c;border:1px solid #ffe45e;font:500 13px/1.4 'Chakra Petch',sans-serif;color:#fff;text-align:center}
 #tapStart .first-note strong{color:#ffe45e}
 #tapStart.ready .first-note{display:none}
+
+/* ===== Unduhan di belakang ===== */
+#dlBadge{display:none;position:fixed;left:50%;bottom:96px;translate:-50% 0;z-index:50;width:min(300px,80vw);padding:6px 12px;background:#000d;border:1px solid #ffe45e;color:#fff;text-align:center;font:500 12px/1.5 'Chakra Petch',sans-serif;pointer-events:none}
+body.state-lobby #dlBadge{display:block}
+#dlBadge div{height:5px;background:#333;margin:3px 0}
+#dlBadge i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e0202f,#ffe45e)}
+#dlBadge small{color:#ffe45e}
+#btnArcade.locked{opacity:.4;filter:grayscale(1)}
+
+/* ===== HUD & tombol tarung di HP (gaya MOBA) ===== */
+#dlToast{position:fixed;left:50%;top:38%;translate:-50% -50%;z-index:100001;width:min(340px,86vw);padding:14px 18px;background:#140a0cf2;border:2px solid #ffe45e;color:#fff;text-align:center;font:700 15px/1.5 'Chakra Petch',sans-serif;pointer-events:none}
+
+body.touch #controls{--s:clamp(50px,15vh,72px);bottom:0;padding:0}
+body.touch #joy{position:fixed;left:calc(20px + env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));scale:1.12;transform-origin:left bottom}
+body.touch .sf-pad{display:block;position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:calc(var(--s)*3.75);height:calc(var(--s)*2.65);pointer-events:none}
+body.touch .sf-pad .sf-circle{position:absolute;width:var(--s);height:var(--s);padding:0;border-radius:50%;pointer-events:auto;font-size:calc(var(--s)*.36);line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 0 0 2px #f4ecd899,0 4px 10px #000a}
+body.touch .sf-pad .sf-circle span{font-size:clamp(7px,calc(var(--s)*.13),9px)}
+body.touch .sf-pad .sf-p{right:0;bottom:0;width:calc(var(--s)*1.45);height:calc(var(--s)*1.45);font-size:calc(var(--s)*.6)}
+body.touch .sf-pad .sf-k{right:calc(var(--s)*1.6);bottom:0}
+body.touch .sf-pad .sf-sp{right:calc(var(--s)*1.38);bottom:calc(var(--s)*1.3)}
+body.touch .sf-pad .sf-super{right:calc(var(--s)*.12);bottom:calc(var(--s)*1.6);font-size:calc(var(--s)*.23)}
+body.touch .sf-pad .sf-dodge{right:calc(var(--s)*2.75);bottom:calc(var(--s)*.15)}
+body.touch .sf-pad .sf-circle.active-press,body.touch .sf-pad .sf-circle:active{transform:scale(.9);filter:brightness(1.35)}
+body.touch .sf-pad .sf-super.ready{box-shadow:0 0 0 4px #ffd23f,0 0 20px #ffd23f}
+
+/* Bar darah tipis di atas, SUPER tepat di bawahnya supaya jempol tidak menutupi */
+body.touch #hud{top:calc(6px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));right:calc(60px + env(safe-area-inset-right,0px))}
+body.touch #hud .bar{height:16px;border-width:2px;transform:skewX(-14deg)}
+body.touch #hud .bar-p2{transform:skewX(14deg)}
+body.touch #hud .name{font-size:15px;margin-bottom:2px}
+body.touch #timer{font-size:28px;min-width:48px}
+body.touch #round{font-size:13px;text-align:center}
+body.touch #superGauges{top:calc(52px + env(safe-area-inset-top,0px));bottom:auto;left:calc(12px + env(safe-area-inset-left,0px));right:calc(60px + env(safe-area-inset-right,0px))}
+body.touch #superGauges .super-box{width:28%}
+body.touch #superGauges .super-lbl{font-size:11px}
+body.touch #superGauges .super-track{height:7px;border-width:1px}
+body.touch #combo{top:104px}

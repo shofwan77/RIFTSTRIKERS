@@ -9,7 +9,7 @@ import * as Progress from './progress.js';
 import * as Arcade from './arcade.js';
 import { PROLOGUE, CHARACTERS, VOICE_STYLE } from './voice-dialogues.js';
 import { createFX, speedLines, makeCharFx, findLimbs, makeMote, fxTex, makeBackdrop } from './fx.js';
-import { waitForGamePackage } from './package-loader.js';
+import { waitForGamePackage, downloadRest } from './package-loader.js';
 
 // ========================================
 // ORIENTATION LOCK & FULLSCREEN LANDSCAPE
@@ -103,7 +103,7 @@ const ROSTER = {
   ganfaul: { name: 'GANFAUL', file: 'assets/characters/Ganfaul_M_Aure.fbx', hp: 500, speed: 3.6, bg: '#0b1a26', note: 'Petarung berat yang stabil.' }
 };
 
-const FIGHTER_COLOR = { ch06: 0xf5a623, medea: 0xd63fa8, maw: 0x7ab52e, maria: 0xff7a2f, ganfaul: 0x3fc7c0, ch24: 0x2f8fe8, kachujin: 0xe8361f, nightshade: 0x8b4fd6, vampire: 0x2fae5a };
+const FIGHTER_COLOR = { ch06: 0xf5a623, ch25: 0xd9c21f, medea: 0xd63fa8, maw: 0x7ab52e, maria: 0xff7a2f, ganfaul: 0x3fc7c0, ch24: 0x2f8fe8, kachujin: 0xe8361f, nightshade: 0x8b4fd6, vampire: 0x2fae5a };
 
 const ARENAS = {
   lava: {
@@ -2260,6 +2260,7 @@ tapStart?.addEventListener('click', async () => {
 (async function initApp() {
   updateCoins();
   setState('loading');
+  await waitForGamePackage();
   await applyLobbyTheme(selectedArenaKey);
   await loadAllAnimations();
   await showHero3D(selectedKey);
@@ -2269,9 +2270,8 @@ tapStart?.addEventListener('click', async () => {
 
   const art = new Image();
   art.src = 'assets/splash.jpg';
-  await Promise.all([
-    art.decode().catch(() => {}),
-    waitForGamePackage()
-  ]);
+  await art.decode().catch(() => {});
   if (tapStart) tapStart.classList.add('ready');
+  // Sisa aset diunduh di belakang, pemain tidak perlu menunggu
+  downloadRest().catch(() => {});
 })();
