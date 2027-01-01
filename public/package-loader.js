@@ -93,10 +93,13 @@ export async function waitForGamePackage(onProgress) {
   const waitEl = tapStart?.querySelector('.wait');
   const barEl = tapStart?.querySelector('.boot-bar');
 
+  const noteEl = tapStart?.querySelector('.first-note');
+
   if (localStorage.getItem(PKG_DONE_KEY) === '1') {
+    noteEl?.remove();
     if (barEl) {
       barEl.style.animation = 'none';
-      barEl.style.width = '100%';
+      barEl.style.backgroundSize = '100% 100%';
     }
     if (waitEl) waitEl.textContent = 'Game package ready';
     return;
@@ -109,10 +112,10 @@ export async function waitForGamePackage(onProgress) {
     const pct = total ? Math.round((current / total) * 100) : 100;
     if (barEl) {
       barEl.style.animation = 'none';
-      barEl.style.width = `${pct}%`;
+      barEl.style.backgroundSize = `${pct}% 100%`;
     }
     if (waitEl) {
-      waitEl.textContent = `Downloading game package... ${pct}% (${current}/${total})`;
+      waitEl.textContent = `Mengunduh file game... ${pct}% (${current}/${total})`;
     }
     onProgress?.(current, total, pct);
   };
@@ -122,26 +125,34 @@ export async function waitForGamePackage(onProgress) {
   if ('serviceWorker' in navigator) {
     const reg = await navigator.serviceWorker.ready.catch(() => null);
     if (reg?.active) {
-      await new Promise((resolve) => {
+      const complete = await new Promise((resolve) => {
+        let timer;
+        // Menyerah hanya kalau 2 menit tidak ada kemajuan sama sekali
+        const restartTimer = () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            navigator.serviceWorker.removeEventListener('message', onMsg);
+            resolve(false);
+          }, 120000);
+        };
         const onMsg = (event) => {
           const d = event.data;
           if (!d) return;
           if (d.type === 'PREFETCH_PROGRESS') {
+            restartTimer();
             updateUI(d.done, d.total);
           } else if (d.type === 'PREFETCH_DONE') {
             navigator.serviceWorker.removeEventListener('message', onMsg);
+            clearTimeout(timer);
             updateUI(d.total, d.total);
-            resolve();
+            resolve(true);
           }
         };
         navigator.serviceWorker.addEventListener('message', onMsg);
         reg.active.postMessage({ type: 'PREFETCH_URLS', urls });
-        setTimeout(() => {
-          navigator.serviceWorker.removeEventListener('message', onMsg);
-          resolve();
-        }, 120000);
+        restartTimer();
       });
-      localStorage.setItem(PKG_DONE_KEY, '1');
+      if (complete) localStorage.setItem(PKG_DONE_KEY, '1');
       return;
     }
   }

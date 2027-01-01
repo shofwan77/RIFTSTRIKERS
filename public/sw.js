@@ -1,4 +1,15 @@
-const CACHE_NAME = 'rift-strikers-pkg-v1';
+const CACHE_NAME = 'rift-strikers-pkg-v3';
+
+// Buang tanda "redirected" (Cloudflare mengalihkan /play.html ke /play),
+// karena browser menolak respons seperti itu untuk membuka halaman.
+async function bersihkan(res) {
+  if (!res || !res.redirected) return res;
+  return new Response(await res.blob(), {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers
+  });
+}
 
 // Kumpulkan path aset penting dari konfigurasi game
 const CORE_ASSETS = [
@@ -23,7 +34,13 @@ const CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(CORE_ASSETS.map(async (url) => {
+        const res = await fetch(url, { cache: 'reload' });
+        if (!res.ok) throw new Error(`Gagal memuat ${url}: ${res.status}`);
+        await cache.put(url, await bersihkan(res));
+      }))
+    )
   );
   self.skipWaiting();
 });
@@ -48,7 +65,7 @@ self.addEventListener('message', (event) => {
           const cached = await cache.match(url);
           if (!cached) {
             const res = await fetch(url);
-            if (res.ok) await cache.put(url, res);
+            if (res.ok) await cache.put(url, await bersihkan(res));
           }
         } catch (e) {
           // Lewati file opsional yang tidak ada agar tidak memblokir seluruh proses
@@ -75,7 +92,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.match(req).then((cached) => {
-      if (cached) return cached;
+      if (cached) return bersihkan(cached);
       return fetch(req).then((res) => {
         if (res.ok && (url.pathname.includes('/assets/') || url.pathname.endsWith('.hdr'))) {
           const copy = res.clone();

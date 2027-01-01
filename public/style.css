@@ -778,3 +778,8 @@ body.round-monochrome #message{filter:grayscale(1)}
 #arcadePrologue .prologue-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
 #arcadePrologue button{border:1px solid #d9b36f;background:#21131a;color:#f4efe6;padding:12px 20px;font:700 12px 'Chakra Petch',sans-serif;letter-spacing:1.5px;cursor:pointer}
 #arcadePrologue #prologueSkip{background:#a51b2b;border-color:#e45c5c}
+
+/* ===== Catatan download pertama ===== */
+#tapStart .first-note{max-width:min(460px,88vw);margin:4px 0;padding:6px 14px;background:#000c;border:1px solid #ffe45e;font:500 13px/1.4 'Chakra Petch',sans-serif;color:#fff;text-align:center}
+#tapStart .first-note strong{color:#ffe45e}
+#tapStart.ready .first-note{display:none}
